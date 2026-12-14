@@ -28,6 +28,20 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 - [x] Maxsus `User` modeli (`AbstractUser` vorisi) birinchi migratsiyadan
 - [x] `stores` jadvali va foydalanuvchining do'konga bog'lanishi (2-versiya uchun)
 
+## 2-bosqich: ma'lumotlar modellari va admin
+
+| Ilova | Jadvallar |
+| --- | --- |
+| `stores` | `stores` |
+| `users` | `users` |
+| `chats` | `chats`, `photo_requests` |
+| `catalog` | `categories`, `products`, `product_images` |
+| `invoices` | `suppliers`, `invoices`, `invoice_files`, `invoice_items`, `extraction_jobs` |
+
+- [x] Barcha jadvallar va ularning admin sahifalari
+- [x] Yetkazib beruvchi, kategoriya va tovarlar uchun import va eksport
+- [x] Do'konlar ma'lumoti aralashmasligi tekshiruvi (2-versiya uchun)
+
 ## 3-bosqich: bot asosi
 
 - [x] Kirish nazorati: adminda qo'shilmagan yoki faol bo'lmagan odamga bot jim turadi
