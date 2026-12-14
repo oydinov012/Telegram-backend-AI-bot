@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "import_export",
     "stores",
     "users",
+    "chats",
     "catalog",
     "bot",
 ]
