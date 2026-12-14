@@ -4,3 +4,7 @@
 **/__pycache__
 sinov
 staticfiles
+.env.*
+**/*.swp
+**/*.swo
+**/*~
