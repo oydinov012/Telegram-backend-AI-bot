@@ -15,7 +15,7 @@ RUN uv sync --locked --no-dev
 
 COPY . .
 
-RUN useradd --system --create-home app && mkdir staticfiles && chown app staticfiles
+RUN useradd --system --create-home app && mkdir -p staticfiles media && chown app staticfiles media
 USER app
 
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2"]
