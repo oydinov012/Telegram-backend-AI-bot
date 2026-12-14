@@ -21,3 +21,21 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 - [ ] Claude API kaliti olingan
 - [ ] DigitalOcean Droplet tayyor
 - [ ] Haiku 5.5 aniqligi 20 ta haqiqiy nakladnoyda sinalgan ([yo'riqnoma](sinov/README.md))
+
+## 1-bosqich: poydevor
+
+- [x] Docker Compose: Django, PostgreSQL (pgvector, pg_trgm), Redis, Nginx
+- [x] Maxsus `User` modeli (`AbstractUser` vorisi) birinchi migratsiyadan
+- [x] `stores` jadvali va foydalanuvchining do'konga bog'lanishi (2-versiya uchun)
+
+## Ishga tushirish
+
+```bash
+cp .env.example .env      # DJANGO_SECRET_KEY va POSTGRES_PASSWORD ni to'ldiring
+docker compose up -d --build
+docker compose exec web python manage.py createsuperuser
+```
+
+Admin panel: http://localhost:8080/admin/
+
+Testlar: `docker compose exec web python manage.py test`
