@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "users",
     "chats",
     "catalog",
+    "invoices",
     "bot",
 ]
 
