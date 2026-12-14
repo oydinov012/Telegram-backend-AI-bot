@@ -25,8 +25,10 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
+    "import_export",
     "stores",
     "users",
+    "catalog",
     "bot",
 ]
 
