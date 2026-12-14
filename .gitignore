@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Haqiqiy nakladnoylar va sinov natijalari (maxfiy ma'lumot)
+sinov/rasmlar/
+sinov/natijalar/
