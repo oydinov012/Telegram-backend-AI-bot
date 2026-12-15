@@ -8,6 +8,8 @@ from aiogram.types import Chat, File, InlineQuery, Message, Update
 from aiogram.types import User as TgUser
 from django.test import TestCase
 
+from invoices.models import Invoice, InvoiceItem
+from stores.models import Store
 from users.models import User
 
 from .dispatcher import dp
@@ -105,3 +107,40 @@ class BotTest(TestCase):
         [javob] = await self.inline(1)
         self.assertIsInstance(javob, AnswerInlineQuery)
         self.assertEqual((javob.results, javob.button.text), ([], "Botni ochish"))
+
+    async def test_menyuda_qidiruv_va_tarix(self):
+        [javob] = await self.yubor(1)
+        tugmalar = [t.text for t in javob.reply_markup.keyboard[0]]
+        self.assertEqual(tugmalar, ["Qidiruv", "Tarix"])
+
+    async def test_qidiruv_tugmasi_yordam_beradi(self):
+        [javob] = await self.yubor(1, "Qidiruv")
+        self.assertIn("Mahsulot nomi", javob.text)
+
+    async def test_matn_yozilsa_qidiradi(self):
+        await self.nakladnoy_yarat()
+        [javob] = await self.yubor(1, "мука")
+        self.assertIn("1 ta natija", javob.text)
+        self.assertIn("<b>Мука &lt;1&gt;</b> — 1 250 / qop", javob.text)
+        self.assertIn("sanasiz · nakladnoy #", javob.text)
+
+    async def test_qidir_buyrugi(self):
+        await self.nakladnoy_yarat()
+        [javob] = await self.yubor(1, "/qidir мука")
+        self.assertIn("1 ta natija", javob.text)
+        [_, yordam] = await self.yubor(1, "/qidir")
+        self.assertIn("Mahsulot nomi", yordam.text)
+
+    async def test_topilmasa_aytadi(self):
+        [javob] = await self.yubor(1, "yo'q narsa")
+        self.assertIn("hech narsa topilmadi", javob.text)
+
+    async def test_guruhdagi_matnga_jim(self):
+        self.assertEqual(await self.yubor(1, "мука", chat_type="supergroup"), [])
+
+    async def nakladnoy_yarat(self):
+        ali = await User.objects.aget(telegram_id=1)
+        ali.store = await Store.objects.aget()
+        await ali.asave()
+        invoice = await Invoice.objects.acreate(created_by=ali, status=Invoice.Status.PENDING)
+        await InvoiceItem.objects.acreate(invoice=invoice, raw_name="Мука <1>", unit="qop", unit_price=1250)
