@@ -1,8 +1,8 @@
-from tekshiruv import Nakladnoy, Qator, tekshir
+from tekshiruv import Nakladnoy, Qator, narxni_tikla, tekshir
 
 
 def qator(miqdor, narx, summa, **q):
-    asos = dict.fromkeys(Qator.model_fields)
+    asos = {**dict.fromkeys(Qator.model_fields), "is_bonus": False}
     return Qator(**{**asos, "raw_name": "tovar", "quantity": miqdor, "unit_price": narx, "line_total": summa, **q})
 
 
@@ -54,3 +54,20 @@ def test_summasiz_qator_jamiga_mos_kelmasa_xato():
 
 def test_narxsiz_qator_summasi_olinadi():
     assert tekshir(nakladnoy(qator(3, None, 45000), total=45000)) == []
+
+
+def test_bonus_qator_jamiga_kirmaydi():
+    n = nakladnoy(qator(2, 100, 200), qator(1, 50, 50, is_bonus=True), total=200)
+    assert tekshir(n) == []
+
+
+def test_summa_deb_oqilgan_narx_tiklanadi():
+    # "6 x 24.000" va "4 x 45.000": jami 324.000
+    n = narxni_tikla(nakladnoy(qator(6, None, 24000), qator(4, None, 45000), total=324000))
+    assert [q.unit_price for q in n.items] == [24000, 45000]
+    assert tekshir(n) == []
+
+
+def test_haqiqiy_summa_tegilmaydi():
+    n = narxni_tikla(nakladnoy(qator(6, None, 24000), qator(4, None, 45000), total=69000))
+    assert [q.line_total for q in n.items] == [24000, 45000]

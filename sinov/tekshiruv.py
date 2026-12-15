@@ -18,6 +18,7 @@ class Qator(BaseModel):
     line_total: float | None = Field(description="Qatorda yozilgan summa, hisoblab topilmagan")
     category_suggestion: str | None
     description: str | None = Field(description="Turi, brendi, ta'mi/rangi, hajmi, uz/ru sinonimlari")
+    is_bonus: bool = Field(False, description="Bonus/aksiya sifatida tekin berilgan tovar")
 
 
 class Nakladnoy(BaseModel):
@@ -43,6 +44,27 @@ def _teng(a: Decimal, b: Decimal) -> bool:
     return abs(a - b) <= ANIQLIK
 
 
+def narxni_tikla(n: Nakladnoy) -> Nakladnoy:
+    """Qo'lda yozilgan "6 x 24.000" da 24.000 summa deb o'qilgan bo'lsa, uni narxga o'tkazadi.
+
+    Faqat hamma qatorda narx yo'q bo'lib, miqdor x son yig'indisi jamiga teng chiqsa
+    (oddiy yig'indi esa teng chiqmasa) o'zgartiradi. Boshqa holatda nakladnoy o'zgarmaydi.
+    """
+    qatorlar = [q for q in n.items if not q.is_bonus]
+    if not qatorlar or any(
+        q.unit_price is not None or q.quantity is None or q.line_total is None for q in qatorlar
+    ):
+        return n
+    jamilar = [_d(x) for x in (n.total, n.payable) if x is not None]
+    oddiy = sum((_d(q.line_total) for q in qatorlar), Decimal(0))
+    kopaytma = sum((_d(q.quantity) * _d(q.line_total) for q in qatorlar), Decimal(0))
+    if any(_teng(oddiy, j) for j in jamilar) or not any(_teng(kopaytma, j) for j in jamilar):
+        return n
+    for q in qatorlar:
+        q.unit_price, q.line_total = q.line_total, None
+    return n
+
+
 def tekshir(n: Nakladnoy) -> list[str]:
     """Topilgan xatolar ro'yxatini qaytaradi. Bo'sh ro'yxat: arifmetika to'g'ri."""
     if not n.items:
@@ -51,6 +73,8 @@ def tekshir(n: Nakladnoy) -> list[str]:
     xatolar = []
     summalar = []
     for i, q in enumerate(n.items, 1):
+        if q.is_bonus:
+            continue  # Bonus tovar tekin: jamiga kirmaydi, faqat omborga qo'shiladi.
         nom = f"{i}-qator ({q.raw_name})"
         if q.quantity is None:
             xatolar.append(f"{nom}: miqdor yo'q")
