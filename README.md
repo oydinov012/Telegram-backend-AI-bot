@@ -28,6 +28,14 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 - [x] Maxsus `User` modeli (`AbstractUser` vorisi) birinchi migratsiyadan
 - [x] `stores` jadvali va foydalanuvchining do'konga bog'lanishi (2-versiya uchun)
 
+## 3-bosqich: bot asosi
+
+- [x] Kirish nazorati: adminda qo'shilmagan yoki faol bo'lmagan odamga bot jim turadi
+- [x] Shaxsiy chatda `/start`
+- [x] Inline rejimda faqat "Botni ochish" tugmasi
+- [ ] Haqiqiy Telegram'da sinalgan
+- [ ] Webhook (hozir polling, webhook serverga joylashda yoqiladi)
+
 ## Ishga tushirish
 
 ```bash
@@ -39,3 +47,5 @@ docker compose exec web python manage.py createsuperuser
 Admin panel: http://localhost:8080/admin/
 
 Testlar: `docker compose exec web python manage.py test`
+
+Bot logi: `docker compose logs -f bot`. Xodim botdan foydalanishi uchun uni adminda Telegram ID bilan qo'shing.

@@ -225,3 +225,8 @@ __marimo__/
 # Haqiqiy nakladnoylar va sinov natijalari (maxfiy ma'lumot)
 sinov/rasmlar/
 sinov/natijalar/
+
+# Muharrirlarning vaqtinchalik nusxalari (.env mazmuni tushib qolishi mumkin)
+*.swp
+*.swo
+*~

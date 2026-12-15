@@ -15,6 +15,14 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  bot:
+    build: .
+    command: python manage.py runbot
+    env_file: .env
+    depends_on:
+      web: {condition: service_healthy}
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg17
     environment:
