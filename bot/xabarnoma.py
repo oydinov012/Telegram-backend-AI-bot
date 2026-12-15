@@ -6,7 +6,7 @@ import logging
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from django.conf import settings
 
-from .dispatcher import create_bot
+from .klient import create_bot
 
 logger = logging.getLogger(__name__)
 
