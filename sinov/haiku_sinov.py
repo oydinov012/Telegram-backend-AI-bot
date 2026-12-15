@@ -19,7 +19,7 @@ import anthropic
 from PIL import Image, ImageOps
 from pydantic import ValidationError
 
-from tekshiruv import Nakladnoy, tekshir
+from tekshiruv import Nakladnoy, narxni_tikla, tekshir
 
 PAPKA = Path(__file__).parent
 HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"
@@ -40,6 +40,7 @@ Yozuvlar rus, o'zbek (lotin yoki kirill) tilida bo'lishi mumkin. Rasm yon tomong
   line_total=null. Miqdordan keyin bitta son bo'lsa, u narxmi yoki summami, jami bilan
   solishtirib aniqla: miqdor x son yig'indisi jamiga teng bo'lsa, u narx (unit_price).
 - Har bir tovar qatorini alohida yoz, birortasini tashlab ketma.
+- "Бонус", "акция", "bonus" bo'limidagi tekin tovarlarga is_bonus=true yoz.
 - category_suggestion va description ni tovar nomiga qarab o'zbekcha (lotin) yoz."""
 
 
@@ -79,8 +80,9 @@ def oqi(client: anthropic.Anthropic, model: str, rasm: str) -> dict:
     if javob.parsed_output is None:
         natija["xatolar"] = [f"javob olinmadi (stop_reason: {javob.stop_reason})"]
         return natija
-    natija["malumot"] = javob.parsed_output.model_dump()
-    natija["xatolar"] = tekshir(javob.parsed_output)
+    malumot = narxni_tikla(javob.parsed_output)
+    natija["malumot"] = malumot.model_dump()
+    natija["xatolar"] = tekshir(malumot)
     return natija
 
 
