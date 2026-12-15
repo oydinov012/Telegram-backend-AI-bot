@@ -25,7 +25,7 @@ Testlar: `uv run --no-project --with pytest --with pydantic pytest -q sinov`
 | Sonnet qayta o'qib tuzatdi | 1 |
 | Arifmetika mos kelmadi (qo'lda tekshirish kerak) | 4 |
 
-Bosma nakladnoy va cheklarning hammasi (16 ta) Haiku bilan to'g'ri o'qildi. Mos kelmagan
+Bosma nakladnoy va cheklarning hammasi (17 ta) Haiku bilan to'g'ri o'qildi. Mos kelmagan
 4 tasining hammasi qo'lda yozilgan qog'oz: teskari suratga olingan, qatorlari aniq
 o'qilmaydi yoki jamiga eski qarz qo'shilgan. Bunday hujjatlarni bot foydalanuvchiga
 "tekshirib tasdiqlang" deb ko'rsatadi.
