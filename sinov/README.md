@@ -15,19 +15,22 @@ lekin rasmlar o'qish uchun Claude API ga yuboriladi.
 Skript faqat arifmetikani tekshiradi. Tovar nomlari, sana va yetkazib beruvchi to'g'ri o'qilganini
 JSON bilan rasmni solishtirib, qo'lda ko'rish kerak.
 
-Testlar: `uv run --no-project --with pytest --with pydantic pytest -q sinov`
+Skript botning o'zi ishlatadigan `invoices/oqish` kodini chaqiradi, shuning uchun bu yerdagi natija
+botdagi aniqlikni ko'rsatadi. Uning testlari: `invoices/test_oqish.py`.
 
 ## Natija (2026-12-15, 22 ta rasm)
 
-| | Soni |
-| --- | --- |
-| Haiku birinchi urinishda to'g'ri o'qidi | 17 |
-| Sonnet qayta o'qib tuzatdi | 1 |
-| Arifmetika mos kelmadi (qo'lda tekshirish kerak) | 4 |
+| | 1-sinov | 5-bosqich kodi bilan |
+| --- | --- | --- |
+| Haiku birinchi urinishda to'g'ri o'qidi | 17 | 17 |
+| Sonnet qayta o'qib tuzatdi | 1 | 2 |
+| Arifmetika mos kelmadi (qo'lda tekshirish kerak) | 4 | 3 |
 
-Bosma nakladnoy va cheklarning hammasi (17 ta) Haiku bilan to'g'ri o'qildi. Mos kelmagan
-4 tasining hammasi qo'lda yozilgan qog'oz: teskari suratga olingan, qatorlari aniq
-o'qilmaydi yoki jamiga eski qarz qo'shilgan. Bunday hujjatlarni bot foydalanuvchiga
-"tekshirib tasdiqlang" deb ko'rsatadi.
+Bosma nakladnoy va cheklarning hammasi (17 ta) to'g'ri o'qildi. 5-bosqichda Haiku har bir rasm
+qanchaga burilganini ham aytadi (22 tadan 18 tasi yon yoki teskari suratga olingan) va Sonnet'ga
+to'g'rilangan rasm beriladi: teskari olingan `y01` shu bilan o'qildi.
 
-Narx: bitta rasmga o'rtacha $0.007 (Sonnet qayta o'qisa, shu rasmga ~$0.02).
+Mos kelmagan 3 tasi qo'lda yozilgan qog'oz (`3`, `4`, `5`): qatorlari aniq o'qilmaydi yoki
+jamiga eski qarz qo'shilgan. Bunday hujjatlarni bot foydalanuvchiga "tekshirib tasdiqlang" deb ko'rsatadi.
+
+Narx: bitta rasmga o'rtacha $0.0064 (Sonnet qayta o'qisa, shu rasmga ~$0.02).
