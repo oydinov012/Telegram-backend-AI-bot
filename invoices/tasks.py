@@ -69,7 +69,7 @@ def nakladnoyni_oqi(self, invoice_id: int) -> None:
     if invoice.status == Invoice.Status.FAILED:
         _xabar(invoice, xato_matni(invoice))
         return
-    _xabar(invoice, natija_matni(invoice, services.tanlangan_urinish(urinishlar).xatolar, ogohlantirishlar))
+    _xabar(invoice, natija_matni(invoice, services.tanlangan_urinish(urinishlar), ogohlantirishlar))
 
 
 def _oqi_fayl(fayl) -> bytes:

@@ -53,12 +53,22 @@ class VazifaTest(TestCase):
         return matn
 
     def test_togri_oqilgan_nakladnoy(self):
-        self.oqi.return_value = [Urinish(HAIKU, nakladnoy(qator(2, 1500, 3000, raw_name="Choy"), total=3000))]
+        n = nakladnoy(
+            qator(2, 1500, 3000, raw_name="Choy", unit="dona", discount_percent=10),
+            qator(1, 0, 0, raw_name="Kalit", is_bonus=True),
+            total=3000,
+            payable=2700,
+            supplier_name="Chocotash <MChJ>",
+        )
+        self.oqi.return_value = [Urinish(HAIKU, n)]
         self.ishga_tushir()
         self.assertEqual(self.invoice.status, Holat.PENDING)
         matn = self.yuborilgan_matn()
         self.assertIn(f"Nakladnoy #{self.invoice.pk} o'qildi", matn)
-        self.assertIn("1. Choy: 2  × 1 500 = 3 000", matn)
+        self.assertIn("Yetkazib beruvchi: Chocotash &lt;MChJ&gt; (bazada yo'q)", matn)
+        self.assertIn("1. Choy: 2 dona × 1 500 = 3 000, chegirma 300", matn)
+        self.assertIn("2. Kalit: 1 × 0 = 0 (bonus)", matn)
+        self.assertIn("<b>To'lov:</b> 2 700", matn)
         self.assertNotIn("mos kelmadi", matn)
         # Claude'ga tayyorlangan JPEG rasm yuborildi.
         rasmlar = self.oqi.call_args.args[1]

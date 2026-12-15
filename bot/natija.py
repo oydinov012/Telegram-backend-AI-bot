@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from invoices.models import Invoice
+from invoices.oqish.claude import Urinish
 
 from .matn import escape
 
@@ -17,24 +18,31 @@ def summa(qiymat: Decimal | None) -> str:
     return f"{qiymat.normalize():,f}".replace(",", " ").replace(".", ",")
 
 
-def natija_matni(invoice: Invoice, xatolar: list[str], ogohlantirishlar: list[str]) -> str:
-    sarlavha = f"<b>Nakladnoy #{invoice.pk} o'qildi</b>"
-    yetkazuvchi = invoice.supplier.name if invoice.supplier else "bazada topilmadi"
+def natija_matni(invoice: Invoice, urinish: Urinish, ogohlantirishlar: list[str]) -> str:
+    """urinish: nakladnoyga yozilgan AI javobi. Undan rasmdagi yetkazib beruvchi nomi va xatolar olinadi."""
+    if invoice.supplier:
+        yetkazuvchi = escape(invoice.supplier.name)
+    elif urinish.malumot and urinish.malumot.supplier_name:
+        yetkazuvchi = f"{escape(urinish.malumot.supplier_name)} (bazada yo'q)"
+    else:
+        yetkazuvchi = "rasmda topilmadi"
     sana = invoice.invoice_date.strftime("%d.%m.%Y") if invoice.invoice_date else "—"
     qismlar = [
-        sarlavha,
-        f"Yetkazib beruvchi: {escape(yetkazuvchi)}",
+        f"<b>Nakladnoy #{invoice.pk} o'qildi</b>",
+        f"Yetkazib beruvchi: {yetkazuvchi}",
         f"Raqami: {escape(invoice.invoice_number) or '—'}, sanasi: {sana}",
         "",
     ]
 
     qatorlar = list(invoice.items.all())
     for i, q in enumerate(qatorlar[:KORSATILADIGAN_QATORLAR], 1):
-        bonus = " (bonus)" if q.is_bonus else ""
-        qismlar.append(
-            f"{i}. {escape(q.raw_name)}{bonus}: {summa(q.quantity)} {escape(q.unit)} × {summa(q.unit_price)}"
-            f" = {summa(q.total_price)}"
-        )
+        miqdor = summa(q.quantity) + (f" {escape(q.unit)}" if q.unit else "")
+        qator = f"{i}. {escape(q.raw_name)}: {miqdor} × {summa(q.unit_price)} = {summa(q.total_price)}"
+        if q.discount:
+            qator += f", chegirma {summa(q.discount)}"
+        if q.is_bonus:
+            qator += " (bonus)"
+        qismlar.append(qator)
     if len(qatorlar) > KORSATILADIGAN_QATORLAR:
         qismlar.append(f"... yana {len(qatorlar) - KORSATILADIGAN_QATORLAR} ta qator")
 
@@ -42,9 +50,9 @@ def natija_matni(invoice: Invoice, xatolar: list[str], ogohlantirishlar: list[st
     if invoice.payable_amount is not None:
         qismlar.append(f"<b>To'lov:</b> {summa(invoice.payable_amount)}")
 
-    if xatolar:
+    if urinish.xatolar:
         qismlar += ["", "⚠️ <b>Arifmetika mos kelmadi, rasm bilan solishtirib tekshiring:</b>"]
-        qismlar += [f"• {escape(x)}" for x in xatolar[:KORSATILADIGAN_XATOLAR]]
+        qismlar += [f"• {escape(x)}" for x in urinish.xatolar[:KORSATILADIGAN_XATOLAR]]
     if ogohlantirishlar:
         qismlar += ["", f"⚠️ Rasm sifati: {', '.join(ogohlantirishlar)}."]
     return "\n".join(qismlar)

@@ -127,6 +127,12 @@ class XizmatTest(TestCase):
         self.assertEqual(invoice.status, Holat.FAILED)
         self.assertEqual(invoice.extraction_jobs.get().errors, ["API ishlamadi"])
 
+    def test_chegirma_foizdan_hisoblanadi(self):
+        self.assertEqual(services.chegirma(qator(4, 59000, 236000, discount_percent=10)), Decimal("23600.00"))
+        self.assertEqual(services.chegirma(qator(4, 59000, 236000, discount_amount=500)), Decimal("500.00"))
+        self.assertIsNone(services.chegirma(qator(4, None, 236000, discount_percent=10)))
+        self.assertIsNone(services.chegirma(qator(4, 59000, 236000)))
+
     def test_yordamchilar(self):
         self.assertEqual(services.sana("2026-12-14"), date(2026, 12, 14))
         self.assertIsNone(services.sana("14 dekabr"))

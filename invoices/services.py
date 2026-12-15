@@ -122,10 +122,19 @@ def qator_yoz(invoice: Invoice, q: Qator) -> InvoiceItem:
         quantity=son(q.quantity, "0.001", Decimal("1e11")),
         unit=(q.unit or "")[:32],
         unit_price=pul(q.unit_price),
-        discount=pul(q.discount_amount),
+        discount=chegirma(q),
         total_price=pul(q.line_total),
         is_bonus=q.is_bonus,
     )
+
+
+def chegirma(q: Qator) -> Decimal | None:
+    """Qator chegirmasi summada. Ko'p nakladnoyda faqat foiz yoziladi ("10%"): summa shundan hisoblanadi."""
+    if q.discount_amount is not None:
+        return pul(q.discount_amount)
+    if q.discount_percent and q.quantity is not None and q.unit_price is not None:
+        return pul(q.quantity * q.unit_price * q.discount_percent / 100)
+    return None
 
 
 def yetkazib_beruvchini_top(store_id: int, n: Nakladnoy) -> Supplier | None:
