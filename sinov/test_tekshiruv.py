@@ -37,5 +37,20 @@ def test_notogri_yigindi_topiladi():
 
 def test_bosh_natija_xato():
     assert tekshir(nakladnoy(total=100))
-    assert tekshir(nakladnoy(qator(1, None, 100), total=100))
+    assert tekshir(nakladnoy(qator(None, 100, 100), total=100))
+    assert tekshir(nakladnoy(qator(1, None, None), total=100))
     assert tekshir(nakladnoy(qator(1, 100, 100)))
+
+
+def test_summasiz_qator_hisoblanadi():
+    # Qo'lda yozilgan "10 x 12500" ko'rinishidagi qatorlar.
+    n = nakladnoy(qator(10, 12500, None), qator(5, 21000, None), total=230000)
+    assert tekshir(n) == []
+
+
+def test_summasiz_qator_jamiga_mos_kelmasa_xato():
+    assert "yig'indisi" in tekshir(nakladnoy(qator(10, 12500, None), total=999))[0]
+
+
+def test_narxsiz_qator_summasi_olinadi():
+    assert tekshir(nakladnoy(qator(3, None, 45000), total=45000)) == []
