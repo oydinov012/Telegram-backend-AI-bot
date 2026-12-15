@@ -3,11 +3,15 @@ from html import escape
 from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import CommandStart
-from aiogram.types import InlineQuery, InlineQueryResultsButton, Message
+from aiogram.types import InlineQuery, InlineQueryResultsButton, KeyboardButton, Message, ReplyKeyboardMarkup
 
 from users.models import User
 
+from .tarix import TARIX
+
 router = Router()
+
+ASOSIY_MENYU = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=TARIX)]], resize_keyboard=True)
 
 
 @router.message(CommandStart(), F.chat.type == ChatType.PRIVATE)
@@ -19,7 +23,7 @@ async def start(message: Message, user: User) -> None:
     )
     if user.is_superadmin:
         matn += "\n\nSiz super adminsiz: rasmni qayta ishlash so'rovlari ham shu yerga keladi."
-    await message.answer(matn)
+    await message.answer(matn, reply_markup=ASOSIY_MENYU)
 
 
 @router.inline_query()
