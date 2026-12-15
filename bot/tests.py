@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import AnswerInlineQuery, SendMessage
+from aiogram.exceptions import TelegramForbiddenError
+from aiogram.methods import AnswerInlineQuery, GetMe, SendMediaGroup, SendMessage, SendPhoto
 from aiogram.types import Chat, InlineQuery, Message, Update
 from aiogram.types import User as TgUser
 from django.test import TestCase
@@ -13,14 +14,37 @@ from .dispatcher import create_bot, dp
 
 
 class SoxtaSession(BaseSession):
-    """Telegram'ga yubormaydi, so'rovlarni yig'ib boradi."""
+    """Telegram'ga yubormaydi, so'rovlarni yig'ib boradi.
+
+    `yopiq` dagi chatlarga yozish botni Start qilmagan odamdagidek Forbidden xatosini beradi.
+    """
 
     def __init__(self):
         super().__init__()
         self.sorovlar = []
+        self.yopiq = set()
+        self.oxirgi_id = 100
+
+    def xabar(self, chat_id):
+        self.oxirgi_id += 1
+        return Message(
+            message_id=self.oxirgi_id, date=datetime.now(timezone.utc), chat=Chat(id=chat_id, type="private")
+        )
 
     async def make_request(self, bot, method, timeout=None):
         self.sorovlar.append(method)
+        chat_id = getattr(method, "chat_id", None)
+        if chat_id in self.yopiq:
+            raise TelegramForbiddenError(
+                method=method, message="Forbidden: bot can't initiate conversation with a user"
+            )
+        if isinstance(method, GetMe):
+            return TgUser(id=42, is_bot=True, first_name="Bot", username="invoysAIbot")
+        if isinstance(method, (SendMessage, SendPhoto)):
+            return self.xabar(chat_id)
+        if isinstance(method, SendMediaGroup):
+            return [self.xabar(chat_id) for _ in method.media]
+        return True
 
     async def close(self):
         pass
