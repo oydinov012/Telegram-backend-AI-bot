@@ -1,32 +1,52 @@
+import shutil
+import tempfile
 from datetime import datetime, timedelta
 from datetime import timezone as tz
 from unittest.mock import patch
 
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.methods import AnswerCallbackQuery, DeleteMessage, SendMessage, SendPhoto
 from aiogram.types import CallbackQuery, Message, PhotoSize, Update
 from aiogram.types import Chat as TgChat
 from aiogram.types import User as TgUser
-from django.test import TestCase
+from asgiref.sync import sync_to_async
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from chats.models import Chat, PhotoRequest
+from invoices.models import Invoice
 from users.models import User
 
 from .callbacks import HA, QABUL, QAYTA, QAYTA_HA, QAYTA_YOQ, RAD, YOQ, SorovCB
-from .dispatcher import create_bot, dp
+from .dispatcher import dp
+from .klient import create_bot
 from .muddat import muddati_otganlarni_yop
 from .tests import SoxtaSession
 
 Holat = PhotoRequest.Status
 GURUH = -100
 YUBORUVCHI, BOSHQA, ADMIN = 1, 5, 3
+MEDIA = tempfile.mkdtemp()
 
 
+@override_settings(MEDIA_ROOT=MEDIA)
 class RuxsatTest(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(MEDIA, ignore_errors=True)
+        super().tearDownClass()
+
     def setUp(self):
         yamoq = patch("bot.middlewares.close_old_connections")
         yamoq.start()
         self.addCleanup(yamoq.stop)
+        # O'qish navbatiga (Redis) ulanilmaydi; test tranzaksiyasida on_commit darhol bajariladi.
+        navbat = patch("bot.qayta_ishlash.nakladnoyni_oqi")
+        self.navbat = navbat.start()
+        self.addCleanup(navbat.stop)
+        on_commit = patch("bot.qayta_ishlash.transaction.on_commit", side_effect=lambda f: f())
+        on_commit.start()
+        self.addCleanup(on_commit.stop)
         self.session = SoxtaSession()
         self.bot = create_bot("1:test", session=self.session)
         self.ali = User.objects.create(telegram_id=YUBORUVCHI, full_name="Ali")
@@ -83,7 +103,7 @@ class RuxsatTest(TestCase):
             sender=sender or self.ali,
             message_id=kwargs.pop("message_id", 10),
             prompt_message_id=77,
-            telegram_file_ids=["f10"],
+            telegram_file_ids=kwargs.pop("telegram_file_ids", ["f10"]),
             status=holat,
             **kwargs,
         )
@@ -280,3 +300,49 @@ class RuxsatTest(TestCase):
         sorov = await self.sorov(Holat.REJECTED)
         await self.bos(BOSHQA, QAYTA, sorov.pk, chat_id=BOSHQA)
         self.assertFalse(self.turi(SendPhoto))
+
+    # --- qayta ishlashga yuborish ---
+
+    async def nakladnoy(self):
+        return await Invoice.objects.select_related("created_by").prefetch_related("files").aget()
+
+    async def test_ha_rasmni_saqlab_navbatga_qoyadi(self):
+        self.session.fayl = b"jpeg baytlari"
+        sorov = await self.sorov()
+        await self.bos(YUBORUVCHI, HA, sorov.pk)
+        invoice = await self.nakladnoy()
+        self.assertEqual(invoice.status, Invoice.Status.PROCESSING)
+        self.assertEqual((invoice.created_by, invoice.photo_request_id), (self.ali, sorov.pk))
+        [fayl] = invoice.files.all()
+        self.assertEqual(fayl.telegram_file_id, "f10")
+        self.assertEqual(await sync_to_async(fayl.file.read)(), b"jpeg baytlari")
+        self.navbat.delay.assert_called_once_with(invoice.pk)
+
+    async def test_albomning_hamma_rasmi_saqlanadi(self):
+        sorov = await self.sorov(telegram_file_ids=["f1", "f2", "f3"])
+        await self.bos(YUBORUVCHI, HA, sorov.pk)
+        invoice = await self.nakladnoy()
+        self.assertEqual([f.telegram_file_id for f in invoice.files.all()], ["f1", "f2", "f3"])
+
+    async def test_super_admin_qabul_qilsa_nakladnoy_yuboruvchiniki(self):
+        sorov = await self.sorov(Holat.WAITING_SUPERADMIN)
+        await self.bos(ADMIN, QABUL, sorov.pk, chat_id=ADMIN)
+        invoice = await self.nakladnoy()
+        self.assertEqual(invoice.created_by, self.ali)
+        self.navbat.delay.assert_called_once()
+
+    async def test_rad_etilsa_rasm_saqlanmaydi(self):
+        sorov = await self.sorov(Holat.WAITING_SUPERADMIN)
+        await self.bos(ADMIN, RAD, sorov.pk, chat_id=ADMIN)
+        self.assertFalse(await Invoice.objects.aexists())
+        self.navbat.delay.assert_not_called()
+
+    async def test_yuklab_bolmasa_yuboruvchiga_aytiladi(self):
+        sorov = await self.sorov()
+        with patch("bot.qayta_ishlash.rasmni_yukla", side_effect=TelegramNetworkError(method=None, message="timeout")):
+            await self.bos(YUBORUVCHI, HA, sorov.pk)
+        self.assertFalse(await Invoice.objects.aexists())
+        oxirgi = self.turi(SendMessage)[-1]
+        self.assertEqual(oxirgi.chat_id, YUBORUVCHI)
+        self.assertIn("yuklab bo'lmadi", oxirgi.text)
+        self.guruhga_yozilmadi()

@@ -59,11 +59,29 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 - [x] 4 soatda javob bo'lmasa, so'rov "muddati o'tgan" bo'ladi (bot har daqiqada tekshiradi)
 - [x] Shaxsiy chatda "Tarix": saqlanmaganlar va "Qayta qo'shish"
 - [ ] Haqiqiy guruhda sinalgan
-- [ ] Rasmni saqlash va o'qish (5-bosqich, `bot/qayta_ishlash.py`)
+- [x] Rasmni saqlash va o'qish (5-bosqich)
 
 Bot guruhdagi rasmlarni ko'rishi uchun u guruhda admin bo'lishi kerak. Guruhni adminda
 "Guruhlar" bo'limiga Telegram ID si bilan qo'shing (masalan `-1001234567890`).
 Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuborilgan rasm e'tiborsiz qoladi.
+
+## 5-bosqich: nakladnoyni o'qish
+
+- [x] Celery navbati va alohida `worker` konteyneri: o'qish botni to'xtatmaydi
+- [x] Qabul qilingan rasm shu paytda Telegram'dan yuklab olinadi va nakladnoy sifatida saqlanadi
+- [x] Rasm tayyorlash: EXIF bo'yicha burish, kichraytirish, sifat tekshiruvi (kichik, qorong'i, xira)
+- [x] Claude Haiku 5.5, arifmetika mos kelmasa Sonnet 5.5; Haiku aytgan burilish bo'yicha to'g'rilangan rasm bilan
+- [x] Raqamlarni normallashtirish, sana, INN, foizli chegirma, bonus tovarlar
+- [x] Natija bazaga "tasdiq kutilmoqda" holatida yoziladi, har bir urinish (token, narx, xatolar) jurnalda
+- [x] Yuboruvchining shaxsiy chatiga qisqa natija va mos kelmagan qatorlar
+- [x] 22 ta haqiqiy rasmda: 19 tasi to'g'ri, bosma nakladnoylarning hammasi ([natija](sinov/README.md))
+- [ ] Haqiqiy guruhda sinalgan
+
+O'qish kodi `invoices/oqish/` da, u Django'ga bog'lanmagan va sinov skripti ham shuni ishlatadi.
+Vaqtinchalik API xatosida vazifa 1, 2, 4 daqiqadan keyin qayta uriniladi. Natijani tahrirlash va tasdiqlash
+6-bosqichda qo'shiladi, hozircha nakladnoyni adminda ko'rish va tuzatish mumkin.
+
+Worker logi: `docker compose logs -f worker`.
 
 ## Ishga tushirish
 

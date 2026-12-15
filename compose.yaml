@@ -26,6 +26,16 @@ services:
       web: {condition: service_healthy}
     restart: unless-stopped
 
+  worker:
+    build: .
+    command: celery -A config worker --loglevel=INFO --concurrency=2
+    env_file: .env
+    volumes:
+      - media:/app/media
+    depends_on:
+      web: {condition: service_healthy}
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg17
     environment:

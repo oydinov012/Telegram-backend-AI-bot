@@ -3,20 +3,22 @@ from unittest.mock import patch
 
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramForbiddenError
-from aiogram.methods import AnswerInlineQuery, GetMe, SendMediaGroup, SendMessage, SendPhoto
-from aiogram.types import Chat, InlineQuery, Message, Update
+from aiogram.methods import AnswerInlineQuery, GetFile, GetMe, SendMediaGroup, SendMessage, SendPhoto
+from aiogram.types import Chat, File, InlineQuery, Message, Update
 from aiogram.types import User as TgUser
 from django.test import TestCase
 
 from users.models import User
 
-from .dispatcher import create_bot, dp
+from .dispatcher import dp
+from .klient import create_bot
 
 
 class SoxtaSession(BaseSession):
     """Telegram'ga yubormaydi, so'rovlarni yig'ib boradi.
 
     `yopiq` dagi chatlarga yozish botni Start qilmagan odamdagidek Forbidden xatosini beradi.
+    Yuklab olingan har qanday fayl `fayl` baytlarini qaytaradi.
     """
 
     def __init__(self):
@@ -24,6 +26,7 @@ class SoxtaSession(BaseSession):
         self.sorovlar = []
         self.yopiq = set()
         self.oxirgi_id = 100
+        self.fayl = b"rasm"
 
     def xabar(self, chat_id):
         self.oxirgi_id += 1
@@ -42,6 +45,8 @@ class SoxtaSession(BaseSession):
             return TgUser(id=42, is_bot=True, first_name="Bot", username="invoysAIbot")
         if isinstance(method, (SendMessage, SendPhoto)):
             return self.xabar(chat_id)
+        if isinstance(method, GetFile):
+            return File(file_id=method.file_id, file_unique_id="u", file_path=f"photos/{method.file_id}.jpg")
         if isinstance(method, SendMediaGroup):
             return [self.xabar(chat_id) for _ in method.media]
         return True
@@ -50,7 +55,7 @@ class SoxtaSession(BaseSession):
         pass
 
     async def stream_content(self, *args, **kwargs):
-        yield b""
+        yield self.fayl
 
 
 class BotTest(TestCase):

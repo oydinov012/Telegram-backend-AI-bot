@@ -83,7 +83,7 @@ class InvoiceTest(TestCase):
     def test_adminda_yaratilganda_yuklagan_odam_yoziladi(self):
         self.client.force_login(self.admin)
         forma = {"store": Store.objects.get().pk, "status": "pending", "invoice_number": "77"}
-        for prefiks in ("files", "items"):
+        for prefiks in ("files", "items", "extraction_jobs"):
             forma |= {f"{prefiks}-TOTAL_FORMS": 0, f"{prefiks}-INITIAL_FORMS": 0}
         self.assertEqual(self.client.post(reverse("admin:invoices_invoice_add"), forma).status_code, 302)
         self.assertEqual(Invoice.objects.get(invoice_number="77").created_by, self.admin)

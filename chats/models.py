@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -18,7 +19,11 @@ class Chat(StoreOwnedModel):
     """Bot ishlashi mumkin bo'lgan Telegram guruhi. Ro'yxatda yo'q guruhda bot jim turadi."""
 
     telegram_id = models.BigIntegerField(
-        "Telegram ID", unique=True, help_text="Guruh ID si manfiy son bo'ladi, masalan -1001234567890."
+        "Telegram ID",
+        unique=True,
+        help_text="Guruh ID si manfiy son bo'ladi, masalan -1001234567890. Uni bot logidan oling.",
+        # Musbat ID odamniki: guruh o'rniga foydalanuvchi ID sini yozib qo'yishdan saqlaydi.
+        validators=[MaxValueValidator(-1, "Bu foydalanuvchi ID siga o'xshaydi. Guruh ID si minus bilan boshlanadi.")],
     )
     title = models.CharField("nomi", max_length=255)
     is_active = models.BooleanField("faol", default=True)

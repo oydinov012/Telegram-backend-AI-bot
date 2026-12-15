@@ -2,38 +2,9 @@
 
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from .sxema import Nakladnoy
 
 ANIQLIK = Decimal("1")  # so'm
-
-
-class Qator(BaseModel):
-    code: str | None
-    raw_name: str = Field(description="Tovar nomi, rasmda qanday yozilgan bo'lsa shunday")
-    quantity: float | None
-    unit: str | None
-    unit_price: float | None
-    discount_percent: float | None
-    discount_amount: float | None
-    line_total: float | None = Field(description="Qatorda yozilgan summa, hisoblab topilmagan")
-    category_suggestion: str | None
-    description: str | None = Field(description="Turi, brendi, ta'mi/rangi, hajmi, uz/ru sinonimlari")
-    is_bonus: bool = Field(False, description="Bonus/aksiya sifatida tekin berilgan tovar")
-
-
-class Nakladnoy(BaseModel):
-    supplier_name: str | None
-    supplier_inn: str | None
-    supplier_phone: str | None
-    buyer_name: str | None
-    buyer_inn: str | None
-    invoice_number: str | None
-    invoice_date: str | None = Field(description="YYYY-MM-DD")
-    items: list[Qator]
-    total: float | None
-    discount: float | None
-    vat: float | None
-    payable: float | None
 
 
 def _d(qiymat: float | None) -> Decimal:
@@ -51,9 +22,7 @@ def narxni_tikla(n: Nakladnoy) -> Nakladnoy:
     (oddiy yig'indi esa teng chiqmasa) o'zgartiradi. Boshqa holatda nakladnoy o'zgarmaydi.
     """
     qatorlar = [q for q in n.items if not q.is_bonus]
-    if not qatorlar or any(
-        q.unit_price is not None or q.quantity is None or q.line_total is None for q in qatorlar
-    ):
+    if not qatorlar or any(q.unit_price is not None or q.quantity is None or q.line_total is None for q in qatorlar):
         return n
     jamilar = [_d(x) for x in (n.total, n.payable) if x is not None]
     oddiy = sum((_d(q.line_total) for q in qatorlar), Decimal(0))

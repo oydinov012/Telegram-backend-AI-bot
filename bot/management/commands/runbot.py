@@ -5,7 +5,8 @@ from aiogram.utils.token import TokenValidationError
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from bot.dispatcher import create_bot, dp
+from bot.dispatcher import dp
+from bot.klient import create_bot
 from bot.muddat import muddat_nazorati
 
 

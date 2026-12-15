@@ -18,8 +18,7 @@ ASOSIY_MENYU = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=TARIX)]], resi
 async def start(message: Message, user: User) -> None:
     ism = escape(user.full_name or message.from_user.first_name)
     matn = (
-        f"Assalomu alaykum, {ism}!\n\n"
-        "Bot ishga tushdi. Guruhga yuborgan nakladnoylaringiz natijasi shu chatga keladi."
+        f"Assalomu alaykum, {ism}!\n\nBot ishga tushdi. Guruhga yuborgan nakladnoylaringiz natijasi shu chatga keladi."
     )
     if user.is_superadmin:
         matn += "\n\nSiz super adminsiz: rasmni qayta ishlash so'rovlari ham shu yerga keladi."

@@ -29,7 +29,31 @@ class InvoiceFileInline(admin.TabularInline):
 class InvoiceItemInline(admin.TabularInline):
     model = InvoiceItem
     extra = 0
+    fields = [
+        "item_code",
+        "raw_name",
+        "product",
+        "quantity",
+        "unit",
+        "unit_price",
+        "discount",
+        "total_price",
+        "is_bonus",
+    ]
     autocomplete_fields = ["product"]
+
+
+class ExtractionJobInline(admin.TabularInline):
+    """Nakladnoy qaysi model bilan, necha pulga o'qilgani va qanday xatolar topilgani."""
+
+    model = ExtractionJob
+    extra = 0
+    fields = ["model", "status", "errors", "input_tokens", "output_tokens", "cost_usd", "finished_at"]
+    readonly_fields = fields
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Invoice)
@@ -41,7 +65,7 @@ class InvoiceAdmin(admin.ModelAdmin):
     list_select_related = ["supplier", "created_by"]
     autocomplete_fields = ["supplier"]
     readonly_fields = ["created_by", "photo_request", "created_at"]
-    inlines = [InvoiceFileInline, InvoiceItemInline]
+    inlines = [InvoiceFileInline, InvoiceItemInline, ExtractionJobInline]
 
     def save_model(self, request, obj, form, change):
         if not change:
