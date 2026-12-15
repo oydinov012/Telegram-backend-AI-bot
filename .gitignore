@@ -230,6 +230,8 @@ sinov/natijalar/
 *.swp
 *.swo
 *~
+.env.*
+!.env.example
 
 # Yuklangan rasmlar
 /media/
