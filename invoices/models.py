@@ -38,9 +38,7 @@ class Supplier(StoreOwnedModel):
         verbose_name_plural = "yetkazib beruvchilar"
         ordering = ["name"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["store", "inn"], condition=~models.Q(inn=""), name="supplier_inn_yagona"
-            ),
+            models.UniqueConstraint(fields=["store", "inn"], condition=~models.Q(inn=""), name="supplier_inn_yagona"),
         ]
 
     def __str__(self) -> str:
@@ -130,6 +128,9 @@ class InvoiceItem(models.Model):
     unit_price = summa("narxi")
     discount = summa("chegirma")
     total_price = summa("summasi")
+    is_bonus = models.BooleanField(
+        "bonus", default=False, help_text="Aksiya sifatida tekin berilgan: jamiga va narx qidiruviga kirmaydi."
+    )
 
     class Meta:
         db_table = "invoice_items"
