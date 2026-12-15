@@ -52,12 +52,13 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
         for urinish in urinishlar:
             jurnalga_yoz(invoice, urinish)
 
-        natija = next((u.malumot for u in reversed(urinishlar) if u.malumot is not None), None)
-        if natija is None:
+        tanlangan = tanlangan_urinish(urinishlar)
+        if tanlangan is None:
             invoice.status = Holat.FAILED
             invoice.save(update_fields=["status"])
             return invoice
 
+        natija = tanlangan.malumot
         invoice.supplier = yetkazib_beruvchini_top(invoice.store_id, natija)
         invoice.invoice_number = (natija.invoice_number or "")[:64]
         invoice.invoice_date = sana(natija.invoice_date)
@@ -71,6 +72,11 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
         invoice.save()
         InvoiceItem.objects.bulk_create(qator_yoz(invoice, q) for q in natija.items)
         return invoice
+
+
+def tanlangan_urinish(urinishlar: list[Urinish]) -> Urinish | None:
+    """Nakladnoyga yoziladigan urinish: javob bergan oxirgisi (odatda Sonnet, u javob bermasa Haiku)."""
+    return next((u for u in reversed(urinishlar) if u.malumot is not None), None)
 
 
 def muvaffaqiyatsiz(invoice_id: int, sabab: str) -> bool:
