@@ -82,6 +82,12 @@ CACHES = {
     }
 }
 
+# Celery navbati Redis'ning 1-bazasida, kesh 0-bazada turadi.
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/1")
+CELERY_TASK_ACKS_LATE = True  # Worker o'qish paytida o'chib qolsa, vazifa yo'qolmaydi.
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 10 * 60
+
 AUTH_USER_MODEL = "users.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -105,6 +111,10 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+
+# Claude API kaliti. Kutubxona uni ANTHROPIC_API_KEY muhit o'zgaruvchisidan o'zi oladi,
+# bu yerda faqat kalit borligini tekshirish uchun.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
 LOGGING = {
     "version": 1,
