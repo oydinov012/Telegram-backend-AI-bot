@@ -34,7 +34,11 @@ Yozuvlar rus, o'zbek (lotin yoki kirill) tilida bo'lishi mumkin. Rasm yon tomong
 - line_total ni qatordan ko'chir, o'zing hisoblama.
 - total: chegirmadan oldingi jami ("Всего", "Итого"). payable: to'lanadigan summa ("К оплате").
   Hujjatda bitta jami bo'lsa, uni total ga yoz va payable ni null qoldir.
-- Qarz va qoldiq summalarini jami deb olma.
+- Qarz va qoldiq summalarini jami deb olma. Jamiga eski qarz ("ост.", "долг", "qarz") qo'shilgan
+  bo'lsa, total ga qarz qo'shilmagan summani yoz.
+- Qo'lda yozilgan ro'yxatlarda "10 x 12500" miqdor va narx: quantity=10, unit_price=12500,
+  line_total=null. Miqdordan keyin bitta son bo'lsa, u narxmi yoki summami, jami bilan
+  solishtirib aniqla: miqdor x son yig'indisi jamiga teng bo'lsa, u narx (unit_price).
 - Har bir tovar qatorini alohida yoz, birortasini tashlab ketma.
 - category_suggestion va description ni tovar nomiga qarab o'zbekcha (lotin) yoz."""
 

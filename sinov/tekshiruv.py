@@ -49,10 +49,20 @@ def tekshir(n: Nakladnoy) -> list[str]:
         return ["birorta ham qator o'qilmadi"]
 
     xatolar = []
+    summalar = []
     for i, q in enumerate(n.items, 1):
-        if q.quantity is None or q.unit_price is None or q.line_total is None:
-            xatolar.append(f"{i}-qator ({q.raw_name}): miqdor, narx yoki summa yo'q")
+        nom = f"{i}-qator ({q.raw_name})"
+        if q.quantity is None:
+            xatolar.append(f"{nom}: miqdor yo'q")
             continue
+        if q.line_total is None and q.unit_price is None:
+            xatolar.append(f"{nom}: narx ham, summa ham yo'q")
+            continue
+        if q.unit_price is None:
+            # Narx yozilmagan: summa bor, tekshiradigan narsa yo'q.
+            summalar.append(_d(q.line_total))
+            continue
+
         yalpi = _d(q.quantity) * _d(q.unit_price)
         # Ba'zi nakladnoylarda summa chegirmadan oldin, ba'zilarida keyin yoziladi.
         mumkin = [
@@ -60,13 +70,16 @@ def tekshir(n: Nakladnoy) -> list[str]:
             yalpi - _d(q.discount_amount),
             yalpi * (1 - _d(q.discount_percent) / 100),
         ]
+        if q.line_total is None:
+            # Qo'lda yozilgan qog'ozlarda ko'pincha faqat "10 x 12500" bo'ladi:
+            # qator summasini o'zimiz hisoblaymiz, uni jami bilan solishtirish tekshiradi.
+            summalar.append(mumkin[-1] if q.discount_percent else mumkin[1])
+            continue
         if not any(_teng(m, _d(q.line_total)) for m in mumkin):
-            xatolar.append(
-                f"{i}-qator ({q.raw_name}): {q.quantity} x {q.unit_price} = {yalpi}, "
-                f"yozilgani {q.line_total}"
-            )
+            xatolar.append(f"{nom}: {q.quantity} x {q.unit_price} = {yalpi}, yozilgani {q.line_total}")
+        summalar.append(_d(q.line_total))
 
-    yigindi = sum((_d(q.line_total) for q in n.items), Decimal(0))
+    yigindi = sum(summalar, Decimal(0))
     jamilar = [_d(x) for x in (n.total, n.payable) if x is not None]
     if not jamilar:
         xatolar.append("jami summa o'qilmadi")

@@ -25,8 +25,12 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
+    "import_export",
     "stores",
     "users",
+    "chats",
+    "catalog",
+    "invoices",
     "bot",
 ]
 
@@ -93,6 +97,10 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Nakladnoy rasmlari maxfiy: ularni Nginx emas, faqat admin xodimlariga config.urls.media beradi.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
