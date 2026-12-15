@@ -50,6 +50,21 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 - [ ] Haqiqiy Telegram'da sinalgan
 - [ ] Webhook (hozir polling, webhook serverga joylashda yoqiladi)
 
+## 4-bosqich: guruhdagi ruxsat oqimi
+
+- [x] Ro'yxatdagi guruhga rasm kelsa, tagida "Bu rasmni qayta ishlaymi?" (Ha / Yo'q), albomga bitta so'rov
+- [x] Faqat yuboruvchining bosishi hisoblanadi, guruhga so'rovdan boshqa hech narsa yozilmaydi
+- [x] "Ha": qabul qilinadi, so'rov xabari jimgina o'chiriladi. Botni Start qilmagan bo'lsa, ogohlantirish oynasi
+- [x] "Yo'q": rasm nusxasi super adminga, u "Qayta ishlash" yoki "Rad etish" ni tanlaydi
+- [x] 4 soatda javob bo'lmasa, so'rov "muddati o'tgan" bo'ladi (bot har daqiqada tekshiradi)
+- [x] Shaxsiy chatda "Tarix": saqlanmaganlar va "Qayta qo'shish"
+- [ ] Haqiqiy guruhda sinalgan
+- [ ] Rasmni saqlash va o'qish (5-bosqich, `bot/qayta_ishlash.py`)
+
+Bot guruhdagi rasmlarni ko'rishi uchun u guruhda admin bo'lishi kerak. Guruhni adminda
+"Guruhlar" bo'limiga Telegram ID si bilan qo'shing (masalan `-1001234567890`).
+Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuborilgan rasm e'tiborsiz qoladi.
+
 ## Ishga tushirish
 
 ```bash

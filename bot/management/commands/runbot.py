@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from bot.dispatcher import create_bot, dp
+from bot.muddat import muddat_nazorati
 
 
 class Command(BaseCommand):
@@ -23,4 +24,8 @@ class Command(BaseCommand):
             self.stdout.write(f"Bot ishga tushdi: @{me.username}")
             if not me.supports_inline_queries:
                 self.stdout.write("Diqqat: inline rejim o'chiq, @BotFather da /setinline ni yoqing.")
-            await dp.start_polling(bot)
+            nazorat = asyncio.create_task(muddat_nazorati(bot))
+            try:
+                await dp.start_polling(bot)
+            finally:
+                nazorat.cancel()
