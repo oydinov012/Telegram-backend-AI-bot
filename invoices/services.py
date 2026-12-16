@@ -42,7 +42,9 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
     """AI urinishlarini jurnalga, oxirgi o'qilgan natijani nakladnoyga yozadi.
 
     Natija "tasdiq kutilmoqda" holatida saqlanadi: arifmetika mos kelmagan bo'lsa ham,
-    foydalanuvchi uni ko'rib tuzatadi. Hech bir urinish javob bermasa, "o'qib bo'lmadi".
+    foydalanuvchi uni ko'rib tuzatadi. Qo'lda yozilgan nakladnoy esa "super admin ko'rib
+    chiqmoqda" holatiga o'tadi: uni Haiku ishonchli o'qiy olmaydi, qidiruvga ham chiqmaydi.
+    Hech bir urinish javob bermasa, "o'qib bo'lmadi".
     Nakladnoy allaqachon o'qib bo'lingan bo'lsa (vazifa takrorlangan), hech narsa yozilmaydi.
     """
     with transaction.atomic():
@@ -68,7 +70,7 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
         invoice.payable_amount = pul(natija.payable)
         invoice.buyer_name = (natija.buyer_name or "")[:255]
         invoice.buyer_inn = inn(natija.buyer_inn)
-        invoice.status = Holat.PENDING
+        invoice.status = Holat.REVIEW if natija.handwritten else Holat.PENDING
         invoice.save()
         InvoiceItem.objects.bulk_create(qator_yoz(invoice, q) for q in natija.items)
         return invoice
@@ -81,7 +83,7 @@ def tanlangan_urinish(urinishlar: list[Urinish]) -> Urinish | None:
 
 def admin_tavsifini_yoz(invoice_id: int, matn: str) -> Invoice | None:
     """Super admin yozgan tavsifni saqlaydi. Qayta yozilsa, eskisi almashtiriladi."""
-    invoice = Invoice.objects.select_related("created_by").filter(pk=invoice_id).first()
+    invoice = Invoice.objects.select_related("created_by", "photo_request__chat").filter(pk=invoice_id).first()
     if invoice is None:
         return None
     invoice.admin_note = matn.strip()

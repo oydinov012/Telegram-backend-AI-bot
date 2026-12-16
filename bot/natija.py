@@ -69,8 +69,21 @@ def xato_matni(invoice: Invoice) -> str:
     )
 
 
-def super_admin_matni(invoice: Invoice, tafsilot: str) -> str:
-    """Haiku to'g'ri o'qiy olmagan nakladnoy haqida super adminga xabar.
+GURUH_QAYTA_ISHLANMOQDA = "⏳ Qayta ishlanmoqda: qo'lda yozilgan nakladnoyni super admin ko'rib chiqadi."
+GURUH_KORIB_CHIQILDI = "✅ Qo'lda yozilgan nakladnoy super admin tomonidan ko'rib chiqildi."
+
+
+def qolyozma_matni(invoice: Invoice) -> str:
+    """Qo'lda yozilgan nakladnoy yuboruvchisiga: natija o'rniga qisqa xabar."""
+    return (
+        f"<b>Nakladnoy #{invoice.pk} qo'lda yozilgan.</b>\n"
+        "Bunday nakladnoylarni AI ishonchli o'qiy olmaydi, shuning uchun u super adminga yuborildi. "
+        "Super admin tavsif yozgach, shu yerga xabar keladi."
+    )
+
+
+def super_admin_matni(invoice: Invoice, tafsilot: str, sarlavha: str = "Haiku to'g'ri o'qiy olmadi") -> str:
+    """Haiku to'g'ri o'qiy olmagan yoki qo'lda yozilgan nakladnoy haqida super adminga xabar.
 
     tafsilot: o'qilgan natija (natija_matni) yoki o'qib bo'lmagani sababi.
     """
@@ -78,7 +91,7 @@ def super_admin_matni(invoice: Invoice, tafsilot: str) -> str:
     guruh = invoice.photo_request.chat.title if invoice.photo_request else "admin panel"
     return "\n".join(
         [
-            f"<b>Nakladnoy #{invoice.pk}: Haiku to'g'ri o'qiy olmadi</b>",
+            f"<b>Nakladnoy #{invoice.pk}: {sarlavha}</b>",
             f"Yuboruvchi: {yuboruvchi} · guruh: {escape(guruh)}",
             "",
             tafsilot,

@@ -51,6 +51,7 @@ class Invoice(StoreOwnedModel):
     class Status(models.TextChoices):
         PROCESSING = "processing", "o'qilmoqda"
         PENDING = "pending", "tasdiq kutilmoqda"
+        REVIEW = "review", "super admin ko'rib chiqmoqda"
         CONFIRMED = "confirmed", "tasdiqlangan"
         FAILED = "failed", "o'qib bo'lmadi"
 
@@ -83,6 +84,12 @@ class Invoice(StoreOwnedModel):
         null=True,
         blank=True,
         help_text="Qaysi guruh va xabardan kelgani. Admindan yuklanganda bo'sh.",
+    )
+    group_message_id = models.BigIntegerField(
+        "guruhdagi xabar ID si",
+        null=True,
+        blank=True,
+        help_text='Qo\'lda yozilgan nakladnoy uchun guruhga yozilgan "qayta ishlanmoqda" xabari.',
     )
     admin_note = models.TextField(
         "super admin tavsifi",

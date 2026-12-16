@@ -2,12 +2,13 @@ from datetime import datetime
 from datetime import timezone as tz
 from unittest.mock import patch
 
-from aiogram.methods import AnswerCallbackQuery, SendMessage
+from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage
 from aiogram.types import CallbackQuery, Message, Update
 from aiogram.types import Chat as TgChat
 from aiogram.types import User as TgUser
 from django.test import TestCase
 
+from chats.models import Chat, PhotoRequest
 from invoices.models import Invoice
 from users.models import User
 
@@ -103,3 +104,17 @@ class TavsifTest(TestCase):
         await self.bos(ADMIN, invoice_id=999)
         [javob] = [s for s in self.session.sorovlar if isinstance(s, AnswerCallbackQuery)]
         self.assertEqual(javob.text, "Nakladnoy topilmadi.")
+
+    async def test_guruhdagi_xabar_korib_chiqildiga_almashadi(self):
+        chat = await Chat.objects.acreate(telegram_id=-100, title="Guruh")
+        sorov = await PhotoRequest.objects.acreate(
+            chat=chat, message_id=10, telegram_file_ids=["f"], sender=self.ali, status="approved"
+        )
+        await Invoice.objects.filter(pk=self.invoice.pk).aupdate(
+            photo_request=sorov, group_message_id=555, status=Invoice.Status.REVIEW
+        )
+        await self.bos(ADMIN)
+        await self.yoz(ADMIN, "Pivo 150 ta, jami 1 250 000")
+        [tahrir] = [s for s in self.session.sorovlar if isinstance(s, EditMessageText)]
+        self.assertEqual((tahrir.chat_id, tahrir.message_id), (-100, 555))
+        self.assertIn("ko'rib chiqildi", tahrir.text)

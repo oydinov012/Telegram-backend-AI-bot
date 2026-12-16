@@ -1,8 +1,10 @@
-"""Super admin tavsifi: Haiku to'g'ri o'qiy olmagan nakladnoy haqida izoh.
+"""Super admin tavsifi: Haiku to'g'ri o'qiy olmagan yoki qo'lda yozilgan nakladnoy haqida izoh.
 
 Worker bunday nakladnoyni rasm va natija bilan super adminga "Tavsif yozish" tugmasi bilan yuboradi
 (invoices.tasks). Tugma bosilgach, super adminning keyingi xabari tavsif sifatida saqlanadi va
-yuboruvchiga yuboriladi. Kutish holati xotirada turadi: bot qayta ishga tushsa, tugmani qayta bosish kifoya.
+yuboruvchiga yuboriladi. Qo'lda yozilgan nakladnoyning guruhdagi "qayta ishlanmoqda" xabari
+"ko'rib chiqildi" ga almashtiriladi.
+Kutish holati xotirada turadi: bot qayta ishga tushsa, tugmani qayta bosish kifoya.
 """
 
 from aiogram import Bot, F, Router
@@ -20,6 +22,7 @@ from users.models import User
 
 from .callbacks import TAVSIF, NakladnoyCB
 from .matn import escape
+from .natija import GURUH_KORIB_CHIQILDI
 from .qidiruv import QIDIRUV
 from .tarix import TARIX
 
@@ -67,6 +70,12 @@ async def tavsifni_saqla(message: Message, state: FSMContext, bot: Bot) -> None:
         await message.answer("Nakladnoy topilmadi, tavsif saqlanmadi.")
         return
     await message.answer(f"Nakladnoy #{invoice.pk} tavsifi saqlandi.")
+    if invoice.group_message_id and invoice.photo_request:
+        try:
+            guruh = invoice.photo_request.chat.telegram_id
+            await bot.edit_message_text(GURUH_KORIB_CHIQILDI, chat_id=guruh, message_id=invoice.group_message_id)
+        except TelegramBadRequest:
+            pass  # xabar o'chirilgan yoki allaqachon tahrirlangan (tavsif qayta yozilgan)
     if invoice.created_by.telegram_id and invoice.created_by.telegram_id != message.chat.id:
         try:
             await bot.send_message(

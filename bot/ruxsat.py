@@ -7,6 +7,7 @@
 
 Guruhga botning so'rov xabaridan boshqa hech narsa yozilmaydi: barcha javoblar
 tugma ustidagi qisqa oyna (callback answer) yoki shaxsiy chat orqali beriladi.
+Yagona istisno: qo'lda yozilgan nakladnoy tagida "qayta ishlanmoqda" xabari (invoices.tasks).
 """
 
 import logging
