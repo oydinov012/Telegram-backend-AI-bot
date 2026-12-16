@@ -21,7 +21,7 @@ from catalog.translit import skelet
 from users.models import User
 
 from . import services
-from .models import Invoice, InvoiceItem
+from .models import Invoice, InvoiceFile, InvoiceItem
 
 NATIJALAR_SONI = 10
 ENG_QISQA_SOROV = 2
@@ -67,7 +67,7 @@ def ochiladigan(user: User, invoice_id: int) -> Invoice | None:
     else:
         korinadi = Q(store_id=user.store_id, status__in=KORINADIGAN_HOLATLAR)
         nakladnoylar = Invoice.objects.filter(korinadi | Q(created_by=user))
-    return nakladnoylar.select_related("supplier").filter(pk=invoice_id).first()
+    return nakladnoylar.select_related("supplier", "photo_request__chat").filter(pk=invoice_id).first()
 
 
 def _qatorlar(user: User) -> QuerySet[InvoiceItem]:
@@ -77,7 +77,7 @@ def _qatorlar(user: User) -> QuerySet[InvoiceItem]:
 
 def _qator_natijasi(qatorlar: QuerySet[InvoiceItem], soni: int) -> list[InvoiceItem]:
     return list(
-        qatorlar.select_related("invoice__supplier").order_by(
+        qatorlar.select_related("invoice__supplier", "invoice__photo_request__chat").order_by(
             F("invoice__invoice_date").desc(nulls_last=True), "-invoice__created_at", "pk"
         )[:soni]
     )
@@ -85,10 +85,18 @@ def _qator_natijasi(qatorlar: QuerySet[InvoiceItem], soni: int) -> list[InvoiceI
 
 def _nakladnoy_natijasi(nakladnoylar: QuerySet[Invoice], soni: int) -> list[Invoice]:
     return list(
-        nakladnoylar.select_related("supplier")
+        nakladnoylar.select_related("supplier", "photo_request__chat")
         .annotate(qatorlar_soni=Count("items"))
         .order_by(F("invoice_date").desc(nulls_last=True), "-created_at")[:soni]
     )
+
+
+def birinchi_rasmlar(invoice_idlar: list[int]) -> dict[int, InvoiceFile]:
+    """Har bir nakladnoyning birinchi rasmi (natijaga rasm qo'shish uchun)."""
+    natija = {}
+    for fayl in InvoiceFile.objects.filter(invoice_id__in=invoice_idlar).order_by("invoice_id", "pk"):
+        natija.setdefault(fayl.invoice_id, fayl)
+    return natija
 
 
 def _kategoriya_sharti(soz: str) -> Q:
@@ -145,6 +153,21 @@ def raqam_boyicha(user: User, matn: str, soni: int = NATIJALAR_SONI) -> list[Inv
         return []
     nakladnoylar = korinadigan_nakladnoylar(user).filter(search_number__contains=raqam)
     return _nakladnoy_natijasi(nakladnoylar, soni)
+
+
+def rasm_boyicha(
+    user: User, qidiruv_sozlari: list[str], kategoriya: str = "", soni: int = NATIJALAR_SONI
+) -> tuple[str, str, list[InvoiceItem]]:
+    """Rasmdan olingan so'zlar (eng aniqdan umumiyga) bo'yicha birinchi topilgan natija.
+
+    Hech biri nomda topilmasa kategoriya bo'yicha. (so'z, tur, qatorlar) qaytadi.
+    """
+    for soz in qidiruv_sozlari:
+        if topilganlar := nom_boyicha(user, soz, soni):
+            return soz, NOM, topilganlar
+    if kategoriya and (topilganlar := kategoriya_boyicha(user, kategoriya, soni)):
+        return kategoriya, KATEGORIYA, topilganlar
+    return "", "", []
 
 
 def yetkazuvchi_id_boyicha(user: User, supplier_id: int, soni: int = NATIJALAR_SONI) -> list[Invoice]:

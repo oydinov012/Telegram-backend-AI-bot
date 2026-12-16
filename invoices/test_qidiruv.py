@@ -166,6 +166,14 @@ class QidiruvTest(TestCase):
         self.assertEqual([n.pk for n in qidiruv.yetkazuvchi_id_boyicha(self.ali, uzbegim.pk)], [yangi.pk, eski.pk])
         self.assertEqual([r for _, r in qidiruv.raqam_variantlari(self.ali)], ["2", "1"])
 
+    def test_rasm_boyicha_birinchi_topilgan_soz(self):
+        self.nakladnoy(("100гр Брекфаст", "Choy"), ("Чай зелёный", "Choy"))
+        soz, tur, topildi = qidiruv.rasm_boyicha(self.ali, ["Breakfast", "Брекфаст", "чай"], "Choy")
+        self.assertEqual((soz, tur, [q.raw_name for q in topildi]), ("Брекфаст", "nom", ["100гр Брекфаст"]))
+        soz, tur, topildi = qidiruv.rasm_boyicha(self.ali, ["Lipton"], "Choy")
+        self.assertEqual((soz, tur, len(topildi)), ("Choy", "kategoriya", 2))
+        self.assertEqual(qidiruv.rasm_boyicha(self.ali, ["Lipton"], "Un"), ("", "", []))
+
 
 class SanaOraligiTest(TestCase):
     bugun = date(2026, 12, 16)
