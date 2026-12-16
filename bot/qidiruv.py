@@ -2,6 +2,8 @@
 
 "Qidiruv" tugmasi qidiruv turlarini ko'rsatadi: mahsulot nomi, kategoriya, yetkazib beruvchi, kelgan
 sana, nakladnoy raqami. Tur tanlangach, keyingi xabar shu tur bo'yicha qidiriladi (bir marta).
+Mahsulot nomidan boshqa turlarda tayyor variant tugmalari ham chiqadi (eng ko'p uchraydigan
+kategoriya va yetkazib beruvchilar, sana oraliqlari, eng yangi nakladnoy raqamlari).
 Tur tanlanmasdan yozilgan oddiy matn hamma bo'yicha qidiriladi, shuning uchun bu router eng oxirida
 ulanadi. Kirill va lotin farqi yo'q (invoices.qidiruv).
 Natijadagi nakladnoyni tugma bilan ochish mumkin; tahrirlash huquqi bo'lsa, tasdiqlash tugmalari ham chiqadi.
@@ -21,7 +23,7 @@ from invoices.models import Invoice, InvoiceItem
 from invoices.qidiruv import KATEGORIYA, NOM, QATOR_TURLARI, RAQAM, SANA, TURLAR, YETKAZUVCHI, SanaXatosi
 from users.models import User
 
-from .callbacks import KORISH, NakladnoyCB, QidiruvCB
+from .callbacks import KORISH, NakladnoyCB, QidiruvCB, VariantCB
 from .matn import escape
 from .natija import boshqaruv_tugmalari, natija_matni, summa
 from .tarix import TARIX
@@ -45,6 +47,16 @@ TUR_YORDAMI = {
     ),
     RAQAM: "Nakladnoy raqamini yoki uning bir qismini yozing, masalan: <i>SO54070</i>.",
 }
+TANLANG = "Pastdagi tugmalardan tanlang yoki o'zingiz yozing."
+SANA_NOMLARI = {
+    "bugun": "Bugun",
+    "kecha": "Kecha",
+    "shu hafta": "Shu hafta",
+    "o'tgan hafta": "O'tgan hafta",
+    "shu oy": "Shu oy",
+    "o'tgan oy": "O'tgan oy",
+}
+CALLBACK_CHEGARASI = 64  # Telegram: callback_data baytlarda
 QATOR_QIDIRUVI = {NOM: qidiruv.nom_boyicha, KATEGORIYA: qidiruv.kategoriya_boyicha}
 NAKLADNOY_QIDIRUVI = {YETKAZUVCHI: qidiruv.yetkazuvchi_boyicha, RAQAM: qidiruv.raqam_boyicha}
 
@@ -79,12 +91,75 @@ async def qidiruv_tugmasi(message: Message, state: FSMContext) -> None:
     await message.answer(YORDAM, reply_markup=turlar_tugmalari())
 
 
+def _variant(tur: str, qiymat: str) -> VariantCB | None:
+    """Callback ga sig'adigan variant. ":" ajratuvchi bo'lgani uchun olib tashlanadi; uzun qiymat kesiladi
+    (kategoriya "o'z ichiga oladi" bo'yicha qidirilgani uchun boshi yetarli)."""
+    qiymat = qiymat.replace(":", " ")
+    joy = CALLBACK_CHEGARASI - len(VariantCB(tur=tur, qiymat="").pack().encode())
+    qiymat = qiymat.encode()[:joy].decode(errors="ignore").strip()
+    return VariantCB(tur=tur, qiymat=qiymat) if qiymat else None
+
+
+def variant_tugmalari(tur: str, user: User) -> InlineKeyboardMarkup | None:
+    """Tur ostidagi tayyor variantlar. Mahsulot nomi uchun yo'q: uni yozish kerak."""
+    kb = InlineKeyboardBuilder()
+    if tur == KATEGORIYA:
+        for skelet_nomi, nomi in qidiruv.kategoriya_variantlari(user):
+            if cb := _variant(tur, skelet_nomi):
+                kb.button(text=nomi, callback_data=cb)
+        kb.adjust(2)
+    elif tur == YETKAZUVCHI:
+        for supplier_id, nomi in qidiruv.yetkazuvchi_variantlari(user):
+            kb.button(text=nomi, callback_data=VariantCB(tur=tur, qiymat=str(supplier_id)))
+        kb.adjust(2)
+    elif tur == SANA:
+        for qiymat in qidiruv.SANA_VARIANTLARI:
+            kb.button(text=SANA_NOMLARI[qiymat], callback_data=VariantCB(tur=tur, qiymat=qiymat))
+        kb.adjust(2)
+    elif tur == RAQAM:
+        for invoice_id, raqam in qidiruv.raqam_variantlari(user):
+            kb.button(text=f"№{raqam}", callback_data=NakladnoyCB(amal=KORISH, id=invoice_id))
+        kb.adjust(2)
+    return kb.as_markup() if list(kb.buttons) else None
+
+
 @router.callback_query(QidiruvCB.filter(F.tur.in_(TURLAR)))
-async def tur_tanlandi(query: CallbackQuery, callback_data: QidiruvCB, state: FSMContext) -> None:
+async def tur_tanlandi(query: CallbackQuery, callback_data: QidiruvCB, user: User, state: FSMContext) -> None:
+    tur = callback_data.tur
     await state.set_state(QidiruvHolati.qiymat)
-    await state.update_data(tur=callback_data.tur)
-    await query.answer(TURLAR[callback_data.tur])
-    await query.message.answer(f"<b>{TURLAR[callback_data.tur]} bo'yicha</b>\n{TUR_YORDAMI[callback_data.tur]}")
+    await state.update_data(tur=tur)
+    await query.answer(TURLAR[tur])
+    markup = await sync_to_async(variant_tugmalari)(tur, user)
+    yordam = TUR_YORDAMI[tur] + (f"\n{TANLANG}" if markup else "")
+    await query.message.answer(f"<b>{TURLAR[tur]} bo'yicha</b>\n{yordam}", reply_markup=markup)
+
+
+@router.callback_query(VariantCB.filter(F.tur.in_((KATEGORIYA, YETKAZUVCHI, SANA))))
+async def variant_tanlandi(query: CallbackQuery, callback_data: VariantCB, user: User, state: FSMContext) -> None:
+    await state.clear()  # variant tanlandi: yozilgan matn endi umumiy qidiruvga ketadi
+    await query.answer()
+    tur, qiymat = callback_data.tur, callback_data.qiymat
+    if tur == KATEGORIYA:
+        nomi = dict(await sync_to_async(qidiruv.kategoriya_variantlari)(user)).get(qiymat, qiymat)
+        topilganlar = await sync_to_async(qidiruv.kategoriya_boyicha)(user, qiymat)
+        await qatorlarni_yubor(query.message, nomi, topilganlar, TURLAR[tur].lower())
+        return
+    if tur == YETKAZUVCHI:
+        if not qiymat.isdigit():
+            return
+        topilganlar = await sync_to_async(qidiruv.yetkazuvchi_id_boyicha)(user, int(qiymat))
+        nomi = topilganlar[0].supplier.name if topilganlar else qiymat
+        await nakladnoylarni_yubor(query.message, f"«{escape(nomi)}»", topilganlar, tur)
+        return
+    try:
+        dan, gacha, topilganlar = await sync_to_async(qidiruv.sana_boyicha)(user, qiymat)
+    except SanaXatosi:
+        return
+    await nakladnoylarni_yubor(query.message, _oraliq(dan, gacha), topilganlar, tur)
+
+
+def _oraliq(dan, gacha) -> str:
+    return dan.strftime("%d.%m.%Y") + ("" if dan == gacha else " – " + gacha.strftime("%d.%m.%Y"))
 
 
 @router.message(Command("qidir"))
@@ -114,7 +189,7 @@ async def tur_boyicha(message: Message, user: User, state: FSMContext) -> None:
             await state.update_data(tur=tur)
             await message.answer(f"Sanani tushunmadim.\n{TUR_YORDAMI[SANA]}")
             return
-        sarlavha = dan.strftime("%d.%m.%Y") + ("" if dan == gacha else " – " + gacha.strftime("%d.%m.%Y"))
+        sarlavha = _oraliq(dan, gacha)
     else:
         topilganlar = await sync_to_async(NAKLADNOY_QIDIRUVI[tur])(user, matn)
         sarlavha = f"«{escape(matn)}»"

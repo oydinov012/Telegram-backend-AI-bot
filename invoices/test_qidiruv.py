@@ -144,6 +144,28 @@ class QidiruvTest(TestCase):
         self.assertEqual(qidiruv.raqam_boyicha(self.ali, "777"), [])
         self.assertEqual(len(qidiruv.raqam_boyicha(self.super, "777")), 1)
 
+    def test_kategoriya_variantlari_kopi_birinchi_yozuvi_birlashadi(self):
+        choy = Category.objects.create(name="Choy")
+        self.nakladnoy(("Чой А", "Чой"), ("Чой Б", "Choy"), ("Сахар", "Shakar"))
+        n = self.nakladnoy("Чой В")
+        n.items.update(product=Product.objects.create(name="Чой В", category=choy))
+        self.nakladnoy(("Un", "Un"), dokon=self.boshqa)
+        self.assertEqual(qidiruv.kategoriya_variantlari(self.ali), [("choi", "Чой"), ("shakar", "Shakar")])
+        self.assertEqual(len(qidiruv.kategoriya_variantlari(self.super)), 3)
+        self.assertEqual(len(qidiruv.kategoriya_boyicha(self.ali, "choi")), 3)
+
+    def test_yetkazuvchi_va_raqam_variantlari(self):
+        uzbegim = Supplier.objects.create(name="Uzbegim")
+        self.nakladnoy("A", supplier=self.dostlik, raqam="1")
+        eski = self.nakladnoy("B", supplier=uzbegim, raqam="2")
+        yangi = self.nakladnoy("C", supplier=uzbegim, raqam="")
+        self.nakladnoy("D", supplier=self.dostlik, holat=Holat.FAILED)
+        self.assertEqual(
+            qidiruv.yetkazuvchi_variantlari(self.ali), [(uzbegim.pk, "Uzbegim"), (self.dostlik.pk, "Do'stlik MChJ")]
+        )
+        self.assertEqual([n.pk for n in qidiruv.yetkazuvchi_id_boyicha(self.ali, uzbegim.pk)], [yangi.pk, eski.pk])
+        self.assertEqual([r for _, r in qidiruv.raqam_variantlari(self.ali)], ["2", "1"])
+
 
 class SanaOraligiTest(TestCase):
     bugun = date(2026, 12, 16)
@@ -158,6 +180,10 @@ class SanaOraligiTest(TestCase):
             ("1.12 - 14.12", (date(2026, 12, 1), date(2026, 12, 14))),
             ("14.12 — 1.12", (date(2026, 12, 1), date(2026, 12, 14))),
             ("11.2026 - 12.2026", (date(2026, 11, 1), date(2026, 12, 31))),
+            ("shu hafta", (date(2026, 12, 14), self.bugun)),  # 16.12.2026 — chorshanba
+            ("O’tgan  hafta", (date(2026, 12, 7), date(2026, 12, 13))),
+            ("shu oy", (date(2026, 12, 1), self.bugun)),
+            ("o'tgan oy", (date(2026, 11, 1), date(2026, 11, 30))),
         ]:
             with self.subTest(matn=matn):
                 self.assertEqual(sana_oraligi(matn, self.bugun), kutilgan)

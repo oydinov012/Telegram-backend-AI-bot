@@ -104,6 +104,8 @@ Ruxsat va holat har bosishda bazadan tekshiriladi: eski xabardagi tugma tasdiqla
 
 - [x] Oddiy matn hamma bo'yicha qidiriladi: mahsulot nomi, kategoriya, yetkazib beruvchi, nakladnoy raqami
 - [x] "Qidiruv" tugmasi turlarni ko'rsatadi: mahsulot nomi, kategoriya, yetkazib beruvchi, kelgan sana, raqam
+- [x] Mahsulot nomi yoziladi; qolgan turlarda tayyor variant tugmalari ham bor: eng ko'p uchraydigan
+  kategoriya va yetkazib beruvchilar, sana (bugun, kecha, shu/o'tgan hafta, shu/o'tgan oy), eng yangi raqamlar
 - [x] Sana: `14.12.2026`, `14.12`, butun oy `12.2026`, `bugun`, `kecha`, oraliq `1.12 - 14.12`
 - [x] Kirill va lotin farqsiz: `brekfast` «Брекфаст» ni, `SO54070` «СО54070» ni topadi
 - [x] Natijadagi nakladnoyni tugma bilan ochish; tasdiqlanmagan bo'lsa, tasdiqlash va tahrirlash tugmalari ham

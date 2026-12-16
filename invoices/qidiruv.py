@@ -12,9 +12,10 @@ Ma'no bo'yicha (vektorli) qidiruv 8-bosqichda shu yerga qo'shiladi.
 
 import calendar
 import re
+from collections import Counter
 from datetime import date, timedelta
 
-from django.db.models import Count, F, Q, QuerySet
+from django.db.models import Count, F, Max, Q, QuerySet
 
 from catalog.translit import skelet
 from users.models import User
@@ -38,6 +39,9 @@ TURLAR = {
     RAQAM: "Nakladnoy raqami",
 }
 QATOR_TURLARI = (NOM, KATEGORIYA)
+VARIANTLAR_SONI = 10
+# Kelgan sana tugmalari: matnni sana_oraligi() tushunadi.
+SANA_VARIANTLARI = ("bugun", "kecha", "shu hafta", "o'tgan hafta", "shu oy", "o'tgan oy")
 
 
 class SanaXatosi(ValueError):
@@ -143,6 +147,52 @@ def raqam_boyicha(user: User, matn: str, soni: int = NATIJALAR_SONI) -> list[Inv
     return _nakladnoy_natijasi(nakladnoylar, soni)
 
 
+def yetkazuvchi_id_boyicha(user: User, supplier_id: int, soni: int = NATIJALAR_SONI) -> list[Invoice]:
+    return _nakladnoy_natijasi(korinadigan_nakladnoylar(user).filter(supplier_id=supplier_id), soni)
+
+
+# --- Tugmalardagi variantlar (foydalanuvchi ko'radigan nakladnoylardan) ---
+
+
+def kategoriya_variantlari(user: User, soni: int = VARIANTLAR_SONI) -> list[tuple[str, str]]:
+    """Eng ko'p uchraydigan kategoriyalar: (skelet, ko'rinadigan nom). Kirill/lotin yozilishi bitta bo'ladi."""
+    sanoq, nomlar = Counter(), {}
+    qatorlar = _qatorlar(user)
+    juftlar = [
+        *qatorlar.exclude(search_category="").values_list("search_category", "category_suggestion"),
+        *qatorlar.filter(product__category__isnull=False).values_list(
+            "product__category__search_name", "product__category__name"
+        ),
+    ]
+    for skelet_nomi, nomi in juftlar:
+        if skelet_nomi:
+            sanoq[skelet_nomi] += 1
+            nomlar.setdefault(skelet_nomi, nomi)
+    return [(k, nomlar[k]) for k, _ in sanoq.most_common(soni)]
+
+
+def yetkazuvchi_variantlari(user: User, soni: int = VARIANTLAR_SONI) -> list[tuple[int, str]]:
+    """Eng ko'p nakladnoy kelgan yetkazib beruvchilar: (id, nom)."""
+    qatorlar = (
+        korinadigan_nakladnoylar(user)
+        .filter(supplier__isnull=False)
+        .values_list("supplier_id", "supplier__name")
+        .annotate(soni=Count("id"), oxirgi=Max("created_at"))
+        .order_by("-soni", "-oxirgi", "supplier__name")[:soni]
+    )
+    return [(supplier_id, nomi) for supplier_id, nomi, *_ in qatorlar]
+
+
+def raqam_variantlari(user: User, soni: int = VARIANTLAR_SONI) -> list[tuple[int, str]]:
+    """Eng yangi raqamli nakladnoylar: (id, raqam)."""
+    return list(
+        korinadigan_nakladnoylar(user)
+        .exclude(invoice_number="")
+        .order_by("-created_at")
+        .values_list("pk", "invoice_number")[:soni]
+    )
+
+
 def sana_boyicha(
     user: User, matn: str, soni: int = NATIJALAR_SONI, bugun: date | None = None
 ) -> tuple[date, date, list[Invoice]]:
@@ -155,7 +205,7 @@ def sana_boyicha(
 
 
 def sana_oraligi(matn: str, bugun: date) -> tuple[date, date]:
-    """ "14.12.2026", "14.12" (shu yil), "12.2026" (butun oy), "bugun", "kecha" yoki "1.12 - 14.12"."""
+    """ "14.12.2026", "14.12" (shu yil), "12.2026" (butun oy), "1.12 - 14.12" yoki SANA_VARIANTLARI."""
     qismlar = re.split(r"\s+[-–—]\s+|\s*[–—]\s*", matn.strip())
     if len(qismlar) == 2:
         dan, _ = _bitta(qismlar[0], bugun)
@@ -169,12 +219,22 @@ def sana_oraligi(matn: str, bugun: date) -> tuple[date, date]:
 
 
 def _bitta(matn: str, bugun: date) -> tuple[date, date]:
-    matn = matn.strip().casefold()
+    matn = " ".join(re.sub(r"[ʻʼ‘’`´]", "'", matn).casefold().split())
     if matn == "bugun":
         return bugun, bugun
     if matn == "kecha":
         kecha = bugun - timedelta(days=1)
         return kecha, kecha
+    dushanba = bugun - timedelta(days=bugun.weekday())
+    if matn == "shu hafta":
+        return dushanba, bugun
+    if matn == "o'tgan hafta":
+        return dushanba - timedelta(days=7), dushanba - timedelta(days=1)
+    if matn == "shu oy":
+        return bugun.replace(day=1), bugun
+    if matn == "o'tgan oy":
+        oxirgi = bugun.replace(day=1) - timedelta(days=1)
+        return oxirgi.replace(day=1), oxirgi
     if kun := services.sana(matn):
         return kun, kun
     try:

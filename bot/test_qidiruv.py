@@ -13,7 +13,7 @@ from invoices.models import Invoice, InvoiceItem, Supplier
 from stores.models import Store
 from users.models import User
 
-from .callbacks import KORISH, NakladnoyCB, QidiruvCB
+from .callbacks import KORISH, NakladnoyCB, QidiruvCB, VariantCB
 from .dispatcher import dp
 from .klient import create_bot
 from .tests import SoxtaSession
@@ -96,6 +96,54 @@ class QidiruvBotTest(TestCase):
         # Holat tozalandi: keyingi matn yana hamma bo'yicha qidiriladi.
         await self.yoz(ALI, "choy")
         self.assertIn("«choy» bo'yicha 1 ta natija", self.oxirgi().text)
+
+    async def test_nom_uchun_variant_yoq(self):
+        await self.bos(ALI, QidiruvCB(tur="nom"))
+        self.assertIsNone(self.oxirgi().reply_markup)
+
+    async def test_kategoriya_variantini_tanlash(self):
+        await self.bos(ALI, QidiruvCB(tur="kategoriya"))
+        javob = self.oxirgi()
+        self.assertIn("tugmalardan tanlang", javob.text)
+        self.assertEqual(self.tugmalar(javob), ["Choy"])
+        await self.bos(ALI, VariantCB.unpack(javob.reply_markup.inline_keyboard[0][0].callback_data))
+        self.assertIn("«Choy» (kategoriya) bo'yicha 1 ta natija", self.oxirgi().text)
+        # Variant tanlangach holat tozalangan.
+        await self.yoz(ALI, "uzbegim")
+        self.assertIn("«uzbegim» bo'yicha 1 ta natija", self.oxirgi().text)
+
+    async def test_yetkazuvchi_variantini_tanlash(self):
+        await self.bos(ALI, QidiruvCB(tur="yetkazuvchi"))
+        javob = self.oxirgi()
+        self.assertEqual(self.tugmalar(javob), ["Узбегим"])
+        await self.bos(ALI, VariantCB.unpack(javob.reply_markup.inline_keyboard[0][0].callback_data))
+        self.assertIn("«Узбегим» (yetkazib beruvchi) bo'yicha 1 ta nakladnoy", self.oxirgi().text)
+
+    async def test_sana_variantlari(self):
+        await self.bos(ALI, QidiruvCB(tur="sana"))
+        self.assertEqual(
+            self.tugmalar(self.oxirgi()), ["Bugun", "Kecha", "Shu hafta", "O'tgan hafta", "Shu oy", "O'tgan oy"]
+        )
+        await self.bos(ALI, VariantCB(tur="sana", qiymat="shu oy"))
+        self.assertIn("(kelgan sana) bo'yicha", self.oxirgi().text)
+
+    async def test_raqam_variantlari_nakladnoyni_ochadi(self):
+        await self.bos(ALI, QidiruvCB(tur="raqam"))
+        tugma = self.oxirgi().reply_markup.inline_keyboard[0][0]
+        self.assertEqual(tugma.text, "№СО54070")
+        self.assertEqual(tugma.callback_data, NakladnoyCB(amal=KORISH, id=self.invoice.pk).pack())
+
+    async def test_variant_yoq_bolsa_tugmasiz(self):
+        await self.bos(BOSHQA, QidiruvCB(tur="kategoriya"))
+        javob = self.oxirgi(BOSHQA)
+        self.assertIsNone(javob.reply_markup)
+        self.assertNotIn("tanlang", javob.text)
+
+    def test_uzun_kategoriya_callback_ga_sigadi(self):
+        from .qidiruv import _variant
+
+        cb = _variant("kategoriya", "ш:" * 80)
+        self.assertLessEqual(len(cb.pack().encode()), 64)
 
     async def test_yetkazuvchi_boyicha_nakladnoylar(self):
         await self.bos(ALI, QidiruvCB(tur="yetkazuvchi"))
