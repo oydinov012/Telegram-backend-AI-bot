@@ -79,6 +79,16 @@ def tanlangan_urinish(urinishlar: list[Urinish]) -> Urinish | None:
     return next((u for u in reversed(urinishlar) if u.malumot is not None), None)
 
 
+def admin_tavsifini_yoz(invoice_id: int, matn: str) -> Invoice | None:
+    """Super admin yozgan tavsifni saqlaydi. Qayta yozilsa, eskisi almashtiriladi."""
+    invoice = Invoice.objects.select_related("created_by").filter(pk=invoice_id).first()
+    if invoice is None:
+        return None
+    invoice.admin_note = matn.strip()
+    invoice.save(update_fields=["admin_note"])
+    return invoice
+
+
 def muvaffaqiyatsiz(invoice_id: int, sabab: str) -> bool:
     """O'qish umuman bajarilmagan (API ishlamadi, rasm buzuq) nakladnoyni "o'qib bo'lmadi" qiladi."""
     with transaction.atomic():
