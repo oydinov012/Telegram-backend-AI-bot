@@ -2,9 +2,13 @@
 
 from decimal import Decimal
 
+from aiogram.types import InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
 from invoices.models import Invoice
 from invoices.oqish.claude import Urinish
 
+from .callbacks import TAVSIF, NakladnoyCB
 from .matn import escape
 
 KORSATILADIGAN_QATORLAR = 30  # Telegram xabari 4096 belgidan oshmasligi uchun
@@ -63,3 +67,29 @@ def xato_matni(invoice: Invoice) -> str:
         f"<b>Nakladnoy #{invoice.pk} ni o'qib bo'lmadi.</b>\n"
         "Rasm aniq va to'liq tushganini tekshirib, guruhga qayta yuboring."
     )
+
+
+def super_admin_matni(invoice: Invoice, tafsilot: str) -> str:
+    """Haiku to'g'ri o'qiy olmagan nakladnoy haqida super adminga xabar.
+
+    tafsilot: o'qilgan natija (natija_matni) yoki o'qib bo'lmagani sababi.
+    """
+    yuboruvchi = escape(str(invoice.created_by))
+    guruh = invoice.photo_request.chat.title if invoice.photo_request else "admin panel"
+    return "\n".join(
+        [
+            f"<b>Nakladnoy #{invoice.pk}: Haiku to'g'ri o'qiy olmadi</b>",
+            f"Yuboruvchi: {yuboruvchi} · guruh: {escape(guruh)}",
+            "",
+            tafsilot,
+            "",
+            "Rasmga qarab tavsif yozing: nima noto'g'ri o'qilgan, to'g'ri summalar qancha. "
+            "Tavsif nakladnoyga saqlanadi va yuboruvchiga yuboriladi.",
+        ]
+    )
+
+
+def tavsif_tugmasi(invoice_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="Tavsif yozish", callback_data=NakladnoyCB(amal=TAVSIF, id=invoice_id))
+    return kb.as_markup()

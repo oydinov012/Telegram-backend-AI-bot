@@ -34,3 +34,8 @@ Mos kelmagan 3 tasi qo'lda yozilgan qog'oz (`3`, `4`, `5`): qatorlari aniq o'qil
 jamiga eski qarz qo'shilgan. Bunday hujjatlarni bot foydalanuvchiga "tekshirib tasdiqlang" deb ko'rsatadi.
 
 Narx: bitta rasmga o'rtacha $0.0064 (Sonnet qayta o'qisa, shu rasmga ~$0.02).
+
+**2026-12-16 dan Sonnet bilan qayta o'qish olib tashlandi.** U 22 tadan faqat 2 tasini tuzatdi,
+qo'lda yozilganlarni tuzata olmadi, lekin bitta nakladnoyni ~$0.03 ga chiqardi. Endi faqat Haiku
+o'qiydi; arifmetikasi mos kelmagan nakladnoy super adminga tavsif so'rovi bilan yuboriladi.
+Haiku'ning o'zida to'g'ri o'qilganlar: 17/22, bitta rasmga ~$0.002.

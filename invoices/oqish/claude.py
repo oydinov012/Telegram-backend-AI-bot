@@ -1,4 +1,9 @@
-"""Nakladnoyni Claude bilan o'qish: avval Haiku, arifmetika mos kelmasa bir marta Sonnet."""
+"""Nakladnoyni Claude Haiku bilan o'qish.
+
+Arifmetika mos kelmasa qayta o'qilmaydi: natija super adminga ko'rsatiladi (invoices.tasks).
+Sonnet bilan qayta o'qish bitta nakladnoyni ~15 barobar qimmatlashtirib, qo'lda yozilganlarni
+baribir tuzata olmadi, shuning uchun olib tashlandi.
+"""
 
 import base64
 from collections.abc import Sequence
@@ -7,17 +12,16 @@ from dataclasses import dataclass, field
 import anthropic
 from pydantic import ValidationError
 
-from .rasm import burish
 from .sxema import Nakladnoy
 from .tekshiruv import narxni_tikla, tekshir
 
-HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"
-NARX = {HAIKU: (0.10, 0.50), SONNET: (2.00, 10.00)}  # 1M token uchun $: kirish, chiqish
+HAIKU = "claude-haiku-5-5"
+NARX = {HAIKU: (0.10, 0.50)}  # 1M token uchun $: kirish, chiqish
 
 PROMPT = """Rasmda do'konga kelgan tovar hujjati bor: nakladnoy, yuk xati yoki kassa cheki.
 Bir nechta rasm bo'lsa, ular bitta hujjatning sahifalari.
-Yozuvlar rus, o'zbek (lotin yoki kirill) tilida bo'lishi mumkin. Rasm burilgan bo'lishi mumkin:
-rotations ga har bir rasm uchun matn to'g'ri turishi uchun soat mili bo'yicha burish burchagini yoz.
+Yozuvlar rus, o'zbek (lotin yoki kirill) tilida bo'lishi mumkin. Rasm yon yoki teskari
+suratga olingan bo'lishi mumkin.
 
 - Faqat rasmda yozilganini ko'chir. O'qib bo'lmagan yoki yo'q maydonga null yoz, taxmin qilma.
 - Sonlarda bo'sh joy minglik ajratgich, vergul kasr belgisi: "5 416,66" bu 5416.66.
@@ -59,23 +63,15 @@ class Urinish:
 
 
 def oqi(client: anthropic.Anthropic, rasmlar: list[bytes], kategoriyalar: Sequence[str] = ()) -> list[Urinish]:
-    """Tayyorlangan JPEG rasmlarni o'qiydi va barcha urinishlarni qaytaradi; oxirgisi natija.
+    """Tayyorlangan JPEG rasmlarni Haiku bilan bir marta o'qiydi.
 
-    Haiku arifmetikasi to'g'ri chiqsa, bitta urinish yetadi. Aks holda Sonnet bir marta
-    qayta o'qiydi. Haiku rasm burilgan deb aytgan bo'lsa, Sonnet'ga to'g'rilangan rasm beriladi.
+    Ro'yxat qaytadi: ExtractionJob jurnali va natijani yozish urinishlar ketma-ketligi bilan ishlaydi.
     API xatolari (tarmoq, limit) tashqariga chiqadi: ularni Celery qayta urinib ko'radi.
     """
     prompt = PROMPT
     if kategoriyalar:
         prompt += KATEGORIYALAR.format(", ".join(kategoriyalar))
-
-    birinchi = _oqi(client, HAIKU, rasmlar, prompt)
-    if birinchi.togri:
-        return [birinchi]
-    if birinchi.malumot and any(birinchi.malumot.rotations):
-        burchaklar = birinchi.malumot.rotations + [0] * len(rasmlar)
-        rasmlar = [burish(r, g) for r, g in zip(rasmlar, burchaklar)]
-    return [birinchi, _oqi(client, SONNET, rasmlar, prompt)]
+    return [_oqi(client, HAIKU, rasmlar, prompt)]
 
 
 def _oqi(client: anthropic.Anthropic, model: str, rasmlar: list[bytes], prompt: str) -> Urinish:

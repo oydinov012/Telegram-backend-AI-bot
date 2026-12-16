@@ -4,7 +4,7 @@
 # ///
 """Nakladnoylar qanchalik aniq o'qilishini haqiqiy rasmlarda sinaydi.
 
-Bot ishlatadigan kodning o'zi (invoices/oqish) chaqiriladi: Haiku, arifmetika mos kelmasa Sonnet.
+Bot ishlatadigan kodning o'zi (invoices/oqish) chaqiriladi: faqat Haiku.
 Ishlatish: uv run --env-file .env sinov/haiku_sinov.py [papka]
 """
 
@@ -34,7 +34,7 @@ def main() -> None:
     chiqish = PAPKA / "natijalar"
     chiqish.mkdir(exist_ok=True)
     client = anthropic.Anthropic()
-    haiku_togri = sonnet_togri = 0
+    haiku_togri = 0
     jami_narx = 0.0
 
     for yol in rasmlar:
@@ -59,16 +59,12 @@ def main() -> None:
         ]
         (chiqish / f"{yol.name}.json").write_text(json.dumps(natija, ensure_ascii=False, indent=2), encoding="utf-8")
         jami_narx += sum(u.narx_usd for u in urinishlar)
-        if urinishlar[0].togri:
+        if urinishlar[-1].togri:
             haiku_togri += 1
-            holat = "HAIKU OK"
-        elif urinishlar[-1].togri:
-            sonnet_togri += 1
-            holat = "SONNET OK"
+            holat = "OK"
         else:
             holat = "XATO"
-        burilish = urinishlar[0].malumot.rotations if urinishlar[0].malumot else []
-        qoshimcha = ", ".join(ogohlantirishlar + ([f"burilgan {burilish}"] if any(burilish) else []))
+        qoshimcha = ", ".join(ogohlantirishlar)
         print(f"{holat:10} {yol.name}" + (f"  ({qoshimcha})" if qoshimcha else ""))
         for xato in urinishlar[-1].xatolar:
             print(f"           - {xato}")
@@ -76,7 +72,6 @@ def main() -> None:
     n = len(rasmlar)
     print(f"\nJami: {n} ta rasm")
     print(f"Haiku arifmetikasi to'g'ri: {haiku_togri}/{n}")
-    print(f"Sonnet tuzatgani: {sonnet_togri}, xato qolgani: {n - haiku_togri - sonnet_togri}")
     print(f"Narx: ${jami_narx:.4f} (bitta rasmga o'rtacha ${jami_narx / n:.4f})")
     print(f"Batafsil: {chiqish}")
 

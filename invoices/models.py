@@ -84,6 +84,11 @@ class Invoice(StoreOwnedModel):
         blank=True,
         help_text="Qaysi guruh va xabardan kelgani. Admindan yuklanganda bo'sh.",
     )
+    admin_note = models.TextField(
+        "super admin tavsifi",
+        blank=True,
+        help_text="Haiku to'g'ri o'qiy olmagan nakladnoy haqida super admin botda yozgan izoh.",
+    )
     created_at = models.DateTimeField("yuklangan", auto_now_add=True)
 
     class Meta:

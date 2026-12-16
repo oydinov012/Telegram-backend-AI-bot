@@ -75,8 +75,18 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
 
 
 def tanlangan_urinish(urinishlar: list[Urinish]) -> Urinish | None:
-    """Nakladnoyga yoziladigan urinish: javob bergan oxirgisi (odatda Sonnet, u javob bermasa Haiku)."""
+    """Nakladnoyga yoziladigan urinish: javob bergan oxirgisi."""
     return next((u for u in reversed(urinishlar) if u.malumot is not None), None)
+
+
+def admin_tavsifini_yoz(invoice_id: int, matn: str) -> Invoice | None:
+    """Super admin yozgan tavsifni saqlaydi. Qayta yozilsa, eskisi almashtiriladi."""
+    invoice = Invoice.objects.select_related("created_by").filter(pk=invoice_id).first()
+    if invoice is None:
+        return None
+    invoice.admin_note = matn.strip()
+    invoice.save(update_fields=["admin_note"])
+    return invoice
 
 
 def muvaffaqiyatsiz(invoice_id: int, sabab: str) -> bool:

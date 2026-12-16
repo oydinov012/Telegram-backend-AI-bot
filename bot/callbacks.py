@@ -14,3 +14,14 @@ HA, YOQ = "ha", "yoq"
 QABUL, RAD = "qabul", "rad"
 # Tarixdan qayta qo'shish: tugma, so'ng yuboruvchining javobi
 QAYTA, QAYTA_HA, QAYTA_YOQ = "qayta", "qayta_ha", "qayta_yoq"
+
+
+class NakladnoyCB(CallbackData, prefix="nakl"):
+    """O'qilgan nakladnoy tugmalari."""
+
+    amal: str
+    id: int
+
+
+# Super admin: Haiku to'g'ri o'qiy olmagan nakladnoyga tavsif yozish
+TAVSIF = "tavsif"

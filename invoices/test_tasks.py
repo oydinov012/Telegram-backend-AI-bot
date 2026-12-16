@@ -12,7 +12,7 @@ from users.models import User
 
 from . import services
 from .models import Invoice
-from .oqish.claude import HAIKU, SONNET, Urinish
+from .oqish.claude import HAIKU, Urinish
 from .tasks import nakladnoyni_oqi
 from .test_oqish import nakladnoy, qator, rasm_baytlari
 
@@ -33,6 +33,8 @@ class VazifaTest(TestCase):
 
     def setUp(self):
         ali = User.objects.create(username="ali", telegram_id=7)
+        User.objects.create(username="super", telegram_id=9, is_superadmin=True)
+        User.objects.create(username="faolsiz", telegram_id=10, is_superadmin=True, is_active=False)
         chat = Chat.objects.create(telegram_id=-100, title="Guruh")
         sorov = PhotoRequest.objects.create(
             chat=chat, message_id=10, telegram_file_ids=["f1"], sender=ali, status="approved"
@@ -48,9 +50,12 @@ class VazifaTest(TestCase):
         self.invoice.refresh_from_db()
 
     def yuborilgan_matn(self):
-        chat_id, matn = self.xabar_yubor.call_args.args
-        self.assertEqual(chat_id, 7)
+        """Yuboruvchiga (telegram_id=7) borgan oxirgi xabar."""
+        [matn, *_] = [c.args[1] for c in self.xabar_yubor.call_args_list if c.args[0] == 7][-1:]
         return matn
+
+    def super_admin_xabarlari(self):
+        return [c for c in self.xabar_yubor.call_args_list if c.args[0] != 7]
 
     def test_togri_oqilgan_nakladnoy(self):
         n = nakladnoy(
@@ -77,12 +82,36 @@ class VazifaTest(TestCase):
 
     def test_mos_kelmagan_qatorlar_korsatiladi(self):
         n = nakladnoy(qator(2, 100, 300), total=300)
-        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: xato"]), Urinish(SONNET, n, ["1-qator: <b>"])]
+        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: <b>"])]
         self.ishga_tushir()
         self.assertEqual(self.invoice.status, Holat.PENDING)
         matn = self.yuborilgan_matn()
         self.assertIn("Arifmetika mos kelmadi", matn)
         self.assertIn("1-qator: &lt;b&gt;", matn)
+        self.assertIn("super adminga ham tekshirish uchun yuborildi", matn)
+
+        # Faqat faol super admin rasm, natija va "Tavsif yozish" tugmasini oladi.
+        [xabar] = self.super_admin_xabarlari()
+        chat_id, admin_matni, rasmlar, markup = xabar.args
+        self.assertEqual((chat_id, rasmlar), (9, ["f1"]))
+        self.assertIn(f"Nakladnoy #{self.invoice.pk}: Haiku to'g'ri o'qiy olmadi", admin_matni)
+        self.assertIn("Yuboruvchi: ali · guruh: Guruh", admin_matni)
+        self.assertIn("1-qator: &lt;b&gt;", admin_matni)
+        self.assertNotIn("super adminga ham", admin_matni)
+        self.assertEqual(markup.inline_keyboard[0][0].text, "Tavsif yozish")
+        self.assertEqual(markup.inline_keyboard[0][0].callback_data, f"nakl:tavsif:{self.invoice.pk}")
+
+    def test_togri_oqilsa_super_adminga_bormaydi(self):
+        self.oqi.return_value = [Urinish(HAIKU, nakladnoy(qator(1, 100, 100), total=100))]
+        self.ishga_tushir()
+        self.assertEqual(self.super_admin_xabarlari(), [])
+
+    def test_javob_kelmasa_super_adminga_sabab_boradi(self):
+        self.oqi.return_value = [Urinish(HAIKU, None, ["javob olinmadi (stop_reason: refusal)"])]
+        self.ishga_tushir()
+        self.assertEqual(self.invoice.status, Holat.FAILED)
+        [xabar] = self.super_admin_xabarlari()
+        self.assertIn("Sabab: javob olinmadi (stop_reason: refusal)", xabar.args[1])
 
     def test_vaqtinchalik_xatoda_qayta_urinadi(self):
         n = nakladnoy(qator(1, 100, 100), total=100)
@@ -97,6 +126,8 @@ class VazifaTest(TestCase):
         self.assertEqual(self.oqi.call_count, 4)  # 1 + 3 ta qayta urinish
         self.assertEqual(self.invoice.status, Holat.FAILED)
         self.assertIn("o'qib bo'lmadi", self.yuborilgan_matn())
+        [xabar] = self.super_admin_xabarlari()
+        self.assertIn("Sabab: Claude API xatosi", xabar.args[1])
 
     def test_kalit_xatosida_qayta_urinmaydi(self):
         javob = httpx.Response(401, request=httpx.Request("POST", "https://api.anthropic.com"))
