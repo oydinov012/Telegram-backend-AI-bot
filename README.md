@@ -108,6 +108,9 @@ Ruxsat va holat har bosishda bazadan tekshiriladi: eski xabardagi tugma tasdiqla
   kategoriya va yetkazib beruvchilar, sana (bugun, kecha, shu/o'tgan hafta, shu/o'tgan oy), eng yangi raqamlar
 - [x] Sana: `14.12.2026`, `14.12`, butun oy `12.2026`, `bugun`, `kecha`, oraliq `1.12 - 14.12`
 - [x] Kirill va lotin farqsiz: `brekfast` «Брекфаст» ni, `SO54070` «СО54070» ni topadi
+- [x] Rasm bilan qidiruv: botga shaxsiy chatda tovar yoki qadoq rasmi yuboriladi, Haiku undan qidiruv
+  so'zlarini nakladnoydagi shaklda oladi (`Breakfast` qadog'i -> `Брекфаст`, `чай`) va shular bo'yicha
+  qidiriladi; nomda topilmasa kategoriya bo'yicha (`invoices/oqish/mahsulot.py`, rasm 1024px gacha kichraytiriladi)
 - [x] Natijadagi nakladnoyni tugma bilan ochish; tasdiqlanmagan bo'lsa, tasdiqlash va tahrirlash tugmalari ham
 
 Kirill-lotin moslik `catalog/translit.py` da: ikkala yozuv bitta lotin "skelet"ga keltiriladi va

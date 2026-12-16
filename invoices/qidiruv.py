@@ -147,6 +147,21 @@ def raqam_boyicha(user: User, matn: str, soni: int = NATIJALAR_SONI) -> list[Inv
     return _nakladnoy_natijasi(nakladnoylar, soni)
 
 
+def rasm_boyicha(
+    user: User, qidiruv_sozlari: list[str], kategoriya: str = "", soni: int = NATIJALAR_SONI
+) -> tuple[str, str, list[InvoiceItem]]:
+    """Rasmdan olingan so'zlar (eng aniqdan umumiyga) bo'yicha birinchi topilgan natija.
+
+    Hech biri nomda topilmasa kategoriya bo'yicha. (so'z, tur, qatorlar) qaytadi.
+    """
+    for soz in qidiruv_sozlari:
+        if topilganlar := nom_boyicha(user, soz, soni):
+            return soz, NOM, topilganlar
+    if kategoriya and (topilganlar := kategoriya_boyicha(user, kategoriya, soni)):
+        return kategoriya, KATEGORIYA, topilganlar
+    return "", "", []
+
+
 def yetkazuvchi_id_boyicha(user: User, supplier_id: int, soni: int = NATIJALAR_SONI) -> list[Invoice]:
     return _nakladnoy_natijasi(korinadigan_nakladnoylar(user).filter(supplier_id=supplier_id), soni)
 

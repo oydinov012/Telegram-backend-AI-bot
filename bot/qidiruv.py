@@ -6,20 +6,28 @@ Mahsulot nomidan boshqa turlarda tayyor variant tugmalari ham chiqadi (eng ko'p 
 kategoriya va yetkazib beruvchilar, sana oraliqlari, eng yangi nakladnoy raqamlari).
 Tur tanlanmasdan yozilgan oddiy matn hamma bo'yicha qidiriladi, shuning uchun bu router eng oxirida
 ulanadi. Kirill va lotin farqi yo'q (invoices.qidiruv).
+Mahsulot rasmi yuborilsa, Haiku undan qidiruv so'zlarini oladi va shular bo'yicha qidiriladi.
 Natijadagi nakladnoyni tugma bilan ochish mumkin; tahrirlash huquqi bo'lsa, tasdiqlash tugmalari ham chiqadi.
 """
 
-from aiogram import F, Router
-from aiogram.enums import ChatType
+import io
+import logging
+
+import anthropic
+from aiogram import Bot, F, Router
+from aiogram.enums import ChatAction, ChatType
 from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from asgiref.sync import sync_to_async
+from django.conf import settings
+from PIL import UnidentifiedImageError
 
 from invoices import qidiruv, tasdiq
 from invoices.models import Invoice, InvoiceItem
+from invoices.oqish import mahsulot
 from invoices.qidiruv import KATEGORIYA, NOM, QATOR_TURLARI, RAQAM, SANA, TURLAR, YETKAZUVCHI, SanaXatosi
 from users.models import User
 
@@ -28,6 +36,7 @@ from .matn import escape
 from .natija import boshqaruv_tugmalari, natija_matni, summa
 from .tarix import TARIX
 
+logger = logging.getLogger(__name__)
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
@@ -35,10 +44,11 @@ QIDIRUV = "Qidiruv"
 YORDAM = (
     "Nima bo'yicha qidiramiz? Tugmani tanlang.\n\n"
     "Yoki shunchaki yozing, hamma bo'yicha qidiriladi: <i>un</i>, <i>shakar 50</i> yoki <i>56577</i>.\n"
-    "Kirill yoki lotinda yozish farqi yo'q: <i>brekfast</i> «Брекфаст» ni ham topadi."
+    "Kirill yoki lotinda yozish farqi yo'q: <i>brekfast</i> «Брекфаст» ni ham topadi.\n"
+    "Tovar yoki qadog'ining rasmini yuborsangiz, rasm bo'yicha qidiriladi."
 )
 TUR_YORDAMI = {
-    NOM: "Mahsulot nomini yozing, masalan: <i>brekfast</i> yoki <i>чай 100</i>.",
+    NOM: "Mahsulot nomini yozing, masalan: <i>brekfast</i> yoki <i>чай 100</i>. Yoki tovar rasmini yuboring.",
     KATEGORIYA: "Kategoriyani yozing, masalan: <i>choy</i> yoki <i>ichimliklar</i>.",
     YETKAZUVCHI: "Yetkazib beruvchi nomini yozing, masalan: <i>uzbegim</i>.",
     SANA: (
@@ -194,6 +204,58 @@ async def tur_boyicha(message: Message, user: User, state: FSMContext) -> None:
         topilganlar = await sync_to_async(NAKLADNOY_QIDIRUVI[tur])(user, matn)
         sarlavha = f"«{escape(matn)}»"
     await nakladnoylarni_yubor(message, sarlavha, topilganlar, tur)
+
+
+# --- Rasm bilan qidiruv ---
+
+RASM_XATOSI = "Rasmni hozir aniqlab bo'lmadi. Birozdan keyin qayta yuboring yoki tovar nomini yozing."
+
+
+async def _rasm_baytlari(message: Message, bot: Bot) -> bytes:
+    fayl = message.photo[-1] if message.photo else message.document
+    bufer = io.BytesIO()
+    await bot.download(fayl, destination=bufer)
+    return bufer.getvalue()
+
+
+@router.message(F.photo | F.document.mime_type.startswith("image/"), StateFilter(None, QidiruvHolati.qiymat))
+async def rasm_bilan_qidiruv(message: Message, user: User, state: FSMContext, bot: Bot) -> None:
+    await state.clear()
+    if not settings.ANTHROPIC_API_KEY:
+        await message.answer("Rasm bilan qidiruv sozlanmagan. Tovar nomini yozing.")
+        return
+    await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    try:
+        rasm = await sync_to_async(mahsulot.kichraytir)(await _rasm_baytlari(message, bot))
+    except (OSError, UnidentifiedImageError):
+        await message.answer("Rasmni ochib bo'lmadi. Boshqa rasm yuboring.")
+        return
+    kategoriyalar = [nomi for _, nomi in await sync_to_async(qidiruv.kategoriya_variantlari)(user, 50)]
+    try:
+        natija = await mahsulot.aniqla(anthropic.AsyncAnthropic(), rasm, kategoriyalar, message.caption or "")
+    except anthropic.APIError:
+        logger.exception("Rasm bilan qidiruv: Claude API xatosi")
+        await message.answer(RASM_XATOSI)
+        return
+    if natija is None:
+        await message.answer(RASM_XATOSI)
+        return
+    if not natija.is_product or not (natija.search_terms or natija.category):
+        await message.answer("Rasmda tovarni taniy olmadim. Tovarni yaqinroqdan suratga oling yoki nomini yozing.")
+        return
+
+    rasmda = f"Rasmda: <i>{escape(natija.description)}</i>" if natija.description else ""
+    soz, tur, topilganlar = await sync_to_async(qidiruv.rasm_boyicha)(user, natija.search_terms, natija.category)
+    if not topilganlar:
+        sinalgan = ", ".join(f"<i>{escape(s)}</i>" for s in [*natija.search_terms, natija.category] if s)
+        await message.answer(
+            "\n".join(filter(None, [rasmda, f"Nakladnoylarda topilmadi. Qidirilgan so'zlar: {sinalgan}."])),
+            reply_markup=turlar_tugmalari(),
+        )
+        return
+    if rasmda:
+        await message.answer(rasmda)
+    await qatorlarni_yubor(message, soz, topilganlar, TURLAR[tur].lower())
 
 
 # StateFilter(None): tahrirlash kabi biror qiymat kutilayotganda matn qidiruvga ketmaydi.
