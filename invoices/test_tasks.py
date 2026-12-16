@@ -40,7 +40,7 @@ class VazifaTest(TestCase):
             chat=chat, message_id=10, telegram_file_ids=["f1"], sender=ali, status="approved"
         )
         self.invoice = services.nakladnoy_yarat(sorov, [("f1", rasm_baytlari())])
-        for nom in ["oqi", "xabar_yubor", "anthropic.Anthropic"]:
+        for nom in ["oqi", "xabar_yubor", "guruhga_yoz", "anthropic.Anthropic"]:
             yamoq = patch(f"invoices.tasks.{nom}")
             setattr(self, nom.split(".")[-1].lower(), yamoq.start())
             self.addCleanup(yamoq.stop)
@@ -100,6 +100,35 @@ class VazifaTest(TestCase):
         self.assertNotIn("super adminga ham", admin_matni)
         self.assertEqual(markup.inline_keyboard[0][0].text, "Tavsif yozish")
         self.assertEqual(markup.inline_keyboard[0][0].callback_data, f"nakl:tavsif:{self.invoice.pk}")
+
+    def test_qolda_yozilgan_super_adminga_va_guruhga(self):
+        n = nakladnoy(qator(2, 100, 300, raw_name="Пиво"), total=300, handwritten=True)
+        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: xato"])]
+        self.guruhga_yoz.return_value = 555
+        self.ishga_tushir()
+        self.assertEqual((self.invoice.status, self.invoice.group_message_id), (Holat.REVIEW, 555))
+
+        # Yuboruvchiga natija emas, qisqa xabar boradi.
+        matn = self.yuborilgan_matn()
+        self.assertIn("qo'lda yozilgan", matn)
+        self.assertNotIn("Пиво", matn)
+        # Guruhda rasm (message_id=10) tagida "qayta ishlanmoqda".
+        self.guruhga_yoz.assert_called_once()
+        chat_id, guruh_matni, javob_xabari = self.guruhga_yoz.call_args.args
+        self.assertEqual((chat_id, javob_xabari), (-100, 10))
+        self.assertIn("Qayta ishlanmoqda", guruh_matni)
+        # Super admin Haiku o'qiganini rasm va tugma bilan oladi.
+        [xabar] = self.super_admin_xabarlari()
+        self.assertIn("qo'lda yozilgan, tavsif kerak", xabar.args[1])
+        self.assertIn("Пиво", xabar.args[1])
+        self.assertEqual(xabar.args[2], ["f1"])
+
+    def test_bosma_nakladnoy_guruhga_yozilmaydi(self):
+        n = nakladnoy(qator(2, 100, 300), total=300)
+        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: xato"])]
+        self.ishga_tushir()
+        self.assertEqual(self.invoice.status, Holat.PENDING)
+        self.guruhga_yoz.assert_not_called()
 
     def test_togri_oqilsa_super_adminga_bormaydi(self):
         self.oqi.return_value = [Urinish(HAIKU, nakladnoy(qator(1, 100, 100), total=100))]

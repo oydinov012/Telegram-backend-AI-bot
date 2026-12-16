@@ -8,8 +8,15 @@ from django.conf import settings
 from PIL import UnidentifiedImageError
 
 from bot.matn import escape
-from bot.natija import natija_matni, super_admin_matni, tavsif_tugmasi, xato_matni
-from bot.xabarnoma import xabar_yubor
+from bot.natija import (
+    GURUH_QAYTA_ISHLANMOQDA,
+    natija_matni,
+    qolyozma_matni,
+    super_admin_matni,
+    tavsif_tugmasi,
+    xato_matni,
+)
+from bot.xabarnoma import guruhga_yoz, xabar_yubor
 from catalog.models import Category
 from users.models import User
 
@@ -34,7 +41,9 @@ def nakladnoyni_oqi(self, invoice_id: int) -> None:
     """Nakladnoy rasmlarini Claude bilan o'qiydi, natijani yozadi va yuboruvchiga xabar beradi.
 
     Arifmetika mos kelmasa yoki o'qib bo'lmasa, nakladnoy rasm bilan super adminga ham boradi:
-    u tavsif yozadi. Vaqtinchalik API xatosida 1, 2, 4 daqiqadan keyin qayta uriniladi. Baribir bo'lmasa
+    u tavsif yozadi. Qo'lda yozilgan nakladnoyning natijasi yuboruvchiga ko'rsatilmaydi: u faqat
+    super adminga boradi, guruhda esa rasm tagida "qayta ishlanmoqda" xabari chiqadi.
+    Vaqtinchalik API xatosida 1, 2, 4 daqiqadan keyin qayta uriniladi. Baribir bo'lmasa
     nakladnoy "o'qib bo'lmadi" holatiga o'tadi va yuboruvchiga aytiladi.
     """
     kutilayotgan = Invoice.objects.select_related("created_by", "photo_request__chat")
@@ -75,6 +84,11 @@ def nakladnoyni_oqi(self, invoice_id: int) -> None:
         _super_adminlarga(invoice, "Sabab: " + escape("; ".join(urinishlar[-1].xatolar)))
         return
     natija = natija_matni(invoice, urinish, ogohlantirishlar)
+    if invoice.status == Invoice.Status.REVIEW:
+        _xabar(invoice, qolyozma_matni(invoice))
+        _guruhga_xabar(invoice)
+        _super_adminlarga(invoice, natija, "qo'lda yozilgan, tavsif kerak")
+        return
     if not urinish.xatolar:
         _xabar(invoice, natija)
         return
@@ -98,10 +112,20 @@ def _xabar(invoice: Invoice, matn: str) -> None:
         xabar_yubor(invoice.created_by.telegram_id, matn)
 
 
-def _super_adminlarga(invoice: Invoice, tafsilot: str) -> None:
+def _guruhga_xabar(invoice: Invoice) -> None:
+    """Guruhdagi rasm tagiga "qayta ishlanmoqda" deb yozadi; tavsif yozilganda bot uni tahrirlaydi."""
+    sorov = invoice.photo_request
+    if sorov is None:
+        return  # admin paneldan yuklangan
+    xabar_id = guruhga_yoz(sorov.chat.telegram_id, GURUH_QAYTA_ISHLANMOQDA, sorov.message_id)
+    if xabar_id:
+        Invoice.objects.filter(pk=invoice.pk).update(group_message_id=xabar_id)
+
+
+def _super_adminlarga(invoice: Invoice, tafsilot: str, sarlavha: str = "Haiku to'g'ri o'qiy olmadi") -> None:
     """Nakladnoy rasmi va natijasini barcha super adminlarga "Tavsif yozish" tugmasi bilan yuboradi."""
     rasmlar = list(invoice.files.exclude(telegram_file_id="").values_list("telegram_file_id", flat=True))
-    matn = super_admin_matni(invoice, tafsilot)
+    matn = super_admin_matni(invoice, tafsilot, sarlavha)
     adminlar = User.objects.filter(is_superadmin=True, is_active=True, telegram_id__isnull=False)
     for telegram_id in adminlar.values_list("telegram_id", flat=True):
         xabar_yubor(telegram_id, matn, rasmlar, tavsif_tugmasi(invoice.pk))

@@ -87,6 +87,14 @@ class XizmatTest(TestCase):
             [(HAIKU, "mismatch")],
         )
 
+    def test_qolda_yozilgan_korib_chiqishga(self):
+        invoice = self.yarat()
+        n = nakladnoy(qator(2, 100, 200), total=200, handwritten=True)
+        services.natijani_yoz(invoice.pk, [Urinish(HAIKU, n)])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, Holat.REVIEW)
+        self.assertEqual(invoice.items.count(), 1)  # o'qilgani adminda ko'rinishi uchun saqlanadi
+
     def test_hech_narsa_oqilmasa_xato_holati(self):
         invoice = self.yarat()
         services.natijani_yoz(invoice.pk, [Urinish(HAIKU, None, ["javob olinmadi"])])

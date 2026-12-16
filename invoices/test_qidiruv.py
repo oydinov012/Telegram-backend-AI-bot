@@ -60,6 +60,7 @@ class QidiruvTest(TestCase):
     def test_oqilmagan_nakladnoylar_chiqmaydi(self):
         self.nakladnoy("Un o'qilmoqda", holat=Holat.PROCESSING)
         self.nakladnoy("Un xato", holat=Holat.FAILED)
+        self.nakladnoy("Un qo'lda", holat=Holat.REVIEW)
         self.nakladnoy("Un tasdiqlangan", holat=Holat.CONFIRMED)
         self.assertEqual(self.nomlar(self.ali, "un"), ["Un tasdiqlangan"])
 

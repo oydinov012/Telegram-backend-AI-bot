@@ -34,7 +34,7 @@ def main() -> None:
     chiqish = PAPKA / "natijalar"
     chiqish.mkdir(exist_ok=True)
     client = anthropic.Anthropic()
-    haiku_togri = 0
+    haiku_togri = qolyozmalar = 0
     jami_narx = 0.0
 
     for yol in rasmlar:
@@ -64,7 +64,9 @@ def main() -> None:
             holat = "OK"
         else:
             holat = "XATO"
-        qoshimcha = ", ".join(ogohlantirishlar)
+        qolda = urinishlar[-1].malumot is not None and urinishlar[-1].malumot.handwritten
+        qolyozmalar += qolda
+        qoshimcha = ", ".join(ogohlantirishlar + (["QO'LDA YOZILGAN"] if qolda else []))
         print(f"{holat:10} {yol.name}" + (f"  ({qoshimcha})" if qoshimcha else ""))
         for xato in urinishlar[-1].xatolar:
             print(f"           - {xato}")
@@ -72,6 +74,7 @@ def main() -> None:
     n = len(rasmlar)
     print(f"\nJami: {n} ta rasm")
     print(f"Haiku arifmetikasi to'g'ri: {haiku_togri}/{n}")
+    print(f"Qo'lda yozilgan deb topilgani (super adminga boradi): {qolyozmalar}")
     print(f"Narx: ${jami_narx:.4f} (bitta rasmga o'rtacha ${jami_narx / n:.4f})")
     print(f"Batafsil: {chiqish}")
 

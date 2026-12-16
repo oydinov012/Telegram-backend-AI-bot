@@ -39,3 +39,7 @@ Narx: bitta rasmga o'rtacha $0.0064 (Sonnet qayta o'qisa, shu rasmga ~$0.02).
 qo'lda yozilganlarni tuzata olmadi, lekin bitta nakladnoyni ~$0.03 ga chiqardi. Endi faqat Haiku
 o'qiydi; arifmetikasi mos kelmagan nakladnoy super adminga tavsif so'rovi bilan yuboriladi.
 Haiku'ning o'zida to'g'ri o'qilganlar: 17/22, bitta rasmga ~$0.002.
+
+**Qo'lda yozilgan nakladnoy filtri (2026-12-16, $0.037).** Haiku har bir hujjat qo'lda yozilganmi
+yoki yo'qligini aytadi. 22 tadan qo'lda yozilgan 5 tasi (`3`, `4`, `5`, `y01`, `y12`) to'g'ri aniqlandi,
+bosma 17 tadan birortasi adashtirilmadi. Bunday nakladnoylar super adminga tavsif uchun yuboriladi.

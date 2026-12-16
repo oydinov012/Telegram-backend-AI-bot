@@ -75,6 +75,7 @@ Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuboril
 - [x] Natija bazaga "tasdiq kutilmoqda" holatida yoziladi, har bir urinish (token, narx, xatolar) jurnalda
 - [x] Yuboruvchining shaxsiy chatiga qisqa natija va mos kelmagan qatorlar
 - [x] Mos kelmagan yoki o'qib bo'lmagan nakladnoy rasm bilan super adminga boradi, u botda tavsif yozadi
+- [x] Qo'lda yozilgan nakladnoy filtri: natija o'rniga super adminga tavsif uchun boradi, guruhda "qayta ishlanmoqda"
 - [x] 22 ta haqiqiy rasmda: 19 tasi to'g'ri, bosma nakladnoylarning hammasi ([natija](sinov/README.md))
 - [ ] Haqiqiy guruhda sinalgan
 

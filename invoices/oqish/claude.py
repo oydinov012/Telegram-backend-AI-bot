@@ -23,6 +23,8 @@ Bir nechta rasm bo'lsa, ular bitta hujjatning sahifalari.
 Yozuvlar rus, o'zbek (lotin yoki kirill) tilida bo'lishi mumkin. Rasm yon yoki teskari
 suratga olingan bo'lishi mumkin.
 
+- handwritten: tovar qatorlari ruchka yoki qalam bilan qo'lda yozilgan bo'lsa true. Bosma blankaga
+  faqat imzo, muhr yoki sana qo'lda qo'yilgan bo'lsa, yoki kassa cheki bo'lsa false.
 - Faqat rasmda yozilganini ko'chir. O'qib bo'lmagan yoki yo'q maydonga null yoz, taxmin qilma.
 - Sonlarda bo'sh joy minglik ajratgich, vergul kasr belgisi: "5 416,66" bu 5416.66.
 - line_total ni qatordan ko'chir, o'zing hisoblama.
