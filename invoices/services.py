@@ -72,7 +72,10 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
         invoice.buyer_inn = inn(natija.buyer_inn)
         invoice.status = Holat.REVIEW if natija.handwritten else Holat.PENDING
         invoice.save()
-        InvoiceItem.objects.bulk_create(qator_yoz(invoice, q) for q in natija.items)
+        qatorlar = [qator_yoz(invoice, q) for q in natija.items]
+        for qator in qatorlar:
+            qator.skeletlar()
+        InvoiceItem.objects.bulk_create(qatorlar)
         return invoice
 
 

@@ -1,0 +1,185 @@
+from datetime import date, datetime
+from datetime import timezone as tz
+from decimal import Decimal
+from unittest.mock import patch
+
+from aiogram.methods import AnswerCallbackQuery, SendMessage
+from aiogram.types import CallbackQuery, Message, Update
+from aiogram.types import Chat as TgChat
+from aiogram.types import User as TgUser
+from django.test import TestCase
+
+from invoices.models import Invoice, InvoiceItem, Supplier
+from stores.models import Store
+from users.models import User
+
+from .callbacks import KORISH, NakladnoyCB, QidiruvCB, VariantCB
+from .dispatcher import dp
+from .klient import create_bot
+from .tests import SoxtaSession
+
+ALI, BOSHQA = 1, 2
+
+
+class QidiruvBotTest(TestCase):
+    def setUp(self):
+        yamoq = patch("bot.middlewares.close_old_connections")
+        yamoq.start()
+        self.addCleanup(yamoq.stop)
+        self.session = SoxtaSession()
+        self.bot = create_bot("1:test", session=self.session)
+        dokon = Store.objects.get()
+        self.ali = User.objects.create(telegram_id=ALI, full_name="Ali", store=dokon)
+        User.objects.create(telegram_id=BOSHQA, store=Store.objects.create(name="Boshqa"))
+        self.invoice = Invoice.objects.create(
+            store=dokon,
+            created_by=self.ali,
+            status=Invoice.Status.PENDING,
+            supplier=Supplier.objects.create(name="Узбегим"),
+            invoice_number="СО54070",
+            invoice_date=date(2026, 12, 16),
+            total_amount=Decimal(84000),
+        )
+        InvoiceItem.objects.create(
+            invoice=self.invoice,
+            raw_name="100гр Брекфаст",
+            quantity=3,
+            unit_price=28000,
+            total_price=84000,
+            category_suggestion="Choy",
+        )
+        self.update_id = 0
+        self.addCleanup(dp.storage.storage.clear)
+
+    async def feed(self, **kwargs):
+        self.update_id += 1
+        await dp.feed_update(self.bot, Update(update_id=self.update_id, **kwargs))
+
+    async def bos(self, kim, data):
+        query = CallbackQuery(
+            id="1",
+            from_user=TgUser(id=kim, is_bot=False, first_name="T"),
+            chat_instance="c",
+            data=data.pack(),
+            message=Message(message_id=500, date=datetime.now(tz.utc), chat=TgChat(id=kim, type="private")),
+        )
+        await self.feed(callback_query=query)
+
+    async def yoz(self, kim, matn):
+        xabar = Message(
+            message_id=1,
+            date=datetime.now(tz.utc),
+            chat=TgChat(id=kim, type="private"),
+            from_user=TgUser(id=kim, is_bot=False, first_name="T"),
+            text=matn,
+        )
+        await self.feed(message=xabar)
+
+    def oxirgi(self, kim=ALI):
+        return [s for s in self.session.sorovlar if isinstance(s, SendMessage) and s.chat_id == kim][-1]
+
+    def tugmalar(self, xabar):
+        return [t.text for qator in xabar.reply_markup.inline_keyboard for t in qator]
+
+    async def test_lotinda_matn_yozsa_kirilldagini_topadi(self):
+        await self.yoz(ALI, "Brekfast")
+        javob = self.oxirgi()
+        self.assertIn("1 ta natija", javob.text)
+        self.assertIn("<b>100гр Брекфаст</b> — 28 000", javob.text)
+        self.assertEqual(self.tugmalar(javob), [f"📄 #{self.invoice.pk}"])
+
+    async def test_nom_boyicha_bir_marta(self):
+        await self.bos(ALI, QidiruvCB(tur="nom"))
+        self.assertIn("Mahsulot nomi bo'yicha", self.oxirgi().text)
+        await self.yoz(ALI, "брекфаст")
+        self.assertIn("(mahsulot nomi) bo'yicha 1 ta natija", self.oxirgi().text)
+        # Holat tozalandi: keyingi matn yana hamma bo'yicha qidiriladi.
+        await self.yoz(ALI, "choy")
+        self.assertIn("«choy» bo'yicha 1 ta natija", self.oxirgi().text)
+
+    async def test_nom_uchun_variant_yoq(self):
+        await self.bos(ALI, QidiruvCB(tur="nom"))
+        self.assertIsNone(self.oxirgi().reply_markup)
+
+    async def test_kategoriya_variantini_tanlash(self):
+        await self.bos(ALI, QidiruvCB(tur="kategoriya"))
+        javob = self.oxirgi()
+        self.assertIn("tugmalardan tanlang", javob.text)
+        self.assertEqual(self.tugmalar(javob), ["Choy"])
+        await self.bos(ALI, VariantCB.unpack(javob.reply_markup.inline_keyboard[0][0].callback_data))
+        self.assertIn("«Choy» (kategoriya) bo'yicha 1 ta natija", self.oxirgi().text)
+        # Variant tanlangach holat tozalangan.
+        await self.yoz(ALI, "uzbegim")
+        self.assertIn("«uzbegim» bo'yicha 1 ta natija", self.oxirgi().text)
+
+    async def test_yetkazuvchi_variantini_tanlash(self):
+        await self.bos(ALI, QidiruvCB(tur="yetkazuvchi"))
+        javob = self.oxirgi()
+        self.assertEqual(self.tugmalar(javob), ["Узбегим"])
+        await self.bos(ALI, VariantCB.unpack(javob.reply_markup.inline_keyboard[0][0].callback_data))
+        self.assertIn("«Узбегим» (yetkazib beruvchi) bo'yicha 1 ta nakladnoy", self.oxirgi().text)
+
+    async def test_sana_variantlari(self):
+        await self.bos(ALI, QidiruvCB(tur="sana"))
+        self.assertEqual(
+            self.tugmalar(self.oxirgi()), ["Bugun", "Kecha", "Shu hafta", "O'tgan hafta", "Shu oy", "O'tgan oy"]
+        )
+        await self.bos(ALI, VariantCB(tur="sana", qiymat="shu oy"))
+        self.assertIn("(kelgan sana) bo'yicha", self.oxirgi().text)
+
+    async def test_raqam_variantlari_nakladnoyni_ochadi(self):
+        await self.bos(ALI, QidiruvCB(tur="raqam"))
+        tugma = self.oxirgi().reply_markup.inline_keyboard[0][0]
+        self.assertEqual(tugma.text, "№СО54070")
+        self.assertEqual(tugma.callback_data, NakladnoyCB(amal=KORISH, id=self.invoice.pk).pack())
+
+    async def test_variant_yoq_bolsa_tugmasiz(self):
+        await self.bos(BOSHQA, QidiruvCB(tur="kategoriya"))
+        javob = self.oxirgi(BOSHQA)
+        self.assertIsNone(javob.reply_markup)
+        self.assertNotIn("tanlang", javob.text)
+
+    def test_uzun_kategoriya_callback_ga_sigadi(self):
+        from .qidiruv import _variant
+
+        cb = _variant("kategoriya", "ш:" * 80)
+        self.assertLessEqual(len(cb.pack().encode()), 64)
+
+    async def test_yetkazuvchi_boyicha_nakladnoylar(self):
+        await self.bos(ALI, QidiruvCB(tur="yetkazuvchi"))
+        await self.yoz(ALI, "uzbegim")
+        javob = self.oxirgi().text
+        self.assertIn("(yetkazib beruvchi) bo'yicha 1 ta nakladnoy", javob)
+        self.assertIn(f"<b>#{self.invoice.pk}</b> · 16.12.2026 · Узбегим · №СО54070", javob)
+        self.assertIn("1 ta qator, jami 84 000 · tasdiq kutilmoqda", javob)
+
+    async def test_sana_notogri_bolsa_qayta_soraydi(self):
+        await self.bos(ALI, QidiruvCB(tur="sana"))
+        await self.yoz(ALI, "ertaga")
+        self.assertIn("Sanani tushunmadim", self.oxirgi().text)
+        await self.yoz(ALI, "16.12.2026")
+        self.assertIn("16.12.2026 (kelgan sana) bo'yicha 1 ta nakladnoy", self.oxirgi().text)
+
+    async def test_topilmasa_turlar_qayta_chiqadi(self):
+        await self.bos(ALI, QidiruvCB(tur="raqam"))
+        await self.yoz(ALI, "99999")
+        javob = self.oxirgi()
+        self.assertIn("nakladnoy topilmadi", javob.text)
+        self.assertIn("Kelgan sana", self.tugmalar(javob))
+
+    async def test_nakladnoyni_ochish_tasdiqlash_tugmalari_bilan(self):
+        await self.bos(ALI, NakladnoyCB(amal=KORISH, id=self.invoice.pk))
+        javob = self.oxirgi()
+        self.assertIn(f"Nakladnoy #{self.invoice.pk} · tasdiq kutilmoqda", javob.text)
+        self.assertIn("1. 100гр Брекфаст: 3 × 28 000 = 84 000", javob.text)
+        self.assertEqual(self.tugmalar(javob), ["✅ Tasdiqlash", "✏️ Tahrirlash"])
+
+    async def test_tasdiqlangan_nakladnoy_tugmasiz_ochiladi(self):
+        await Invoice.objects.filter(pk=self.invoice.pk).aupdate(status=Invoice.Status.CONFIRMED)
+        await self.bos(ALI, NakladnoyCB(amal=KORISH, id=self.invoice.pk))
+        self.assertIsNone(self.oxirgi().reply_markup)
+
+    async def test_boshqa_dokon_ocholmaydi(self):
+        await self.bos(BOSHQA, NakladnoyCB(amal=KORISH, id=self.invoice.pk))
+        javob = [s for s in self.session.sorovlar if isinstance(s, AnswerCallbackQuery)][-1]
+        self.assertEqual(javob.text, "Nakladnoy topilmadi.")

@@ -44,3 +44,18 @@ class QatorCB(CallbackData, prefix="qator"):
 
 
 QATOR_MENYU, OCHIR, OCHIR_HA = "menyu", "ochir", "ochir_ha"
+# Qidiruv natijasidagi nakladnoyni ochish
+KORISH = "korish"
+
+
+class QidiruvCB(CallbackData, prefix="qid"):
+    """Qidiruv turi (invoices.qidiruv.TURLAR)."""
+
+    tur: str
+
+
+class VariantCB(CallbackData, prefix="qv"):
+    """Qidiruv turi ostidagi tayyor variant: kategoriya skeleti, yetkazib beruvchi ID si yoki sana."""
+
+    tur: str
+    qiymat: str

@@ -10,6 +10,8 @@ from pgvector.django import VectorField
 
 from stores.models import StoreOwnedModel
 
+from .translit import skelet_maydonlari
+
 # Vaqtinchalik o'lcham: 7-bosqichda tanlanadigan embedding modeliga moslanadi.
 EMBEDDING_OLCHAMI = 1024
 
@@ -26,6 +28,7 @@ def mahsulot_rasmi_yoli(instance: "ProductImage", filename: str) -> str:
 
 class Category(StoreOwnedModel):
     name = models.CharField("nomi", max_length=150)
+    search_name = models.TextField("qidiruv uchun nomi", blank=True, editable=False)
 
     class Meta:
         db_table = "categories"
@@ -38,6 +41,10 @@ class Category(StoreOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+    def save(self, *args, update_fields=None, **kwargs) -> None:
+        update_fields = skelet_maydonlari(self, update_fields, {"name": "search_name"})
+        super().save(*args, update_fields=update_fields, **kwargs)
 
 
 class Product(StoreOwnedModel):

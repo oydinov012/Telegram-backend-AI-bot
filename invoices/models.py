@@ -2,10 +2,12 @@ import uuid
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.db import models
 
 from catalog.models import Product
+from catalog.translit import skelet_maydonlari
 from chats.models import PhotoRequest
 from stores.models import StoreOwnedModel
 
@@ -30,6 +32,7 @@ class Supplier(StoreOwnedModel):
     type = models.CharField("turi", max_length=16, choices=Type, blank=True)
     phone = models.CharField("telefon", max_length=64, blank=True)
     inn = models.CharField("INN", max_length=14, blank=True)
+    search_name = models.TextField("qidiruv uchun nomi", blank=True, editable=False)
     created_at = models.DateTimeField("qo'shilgan", auto_now_add=True)
 
     class Meta:
@@ -43,6 +46,10 @@ class Supplier(StoreOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+    def save(self, *args, update_fields=None, **kwargs) -> None:
+        update_fields = skelet_maydonlari(self, update_fields, {"name": "search_name"})
+        super().save(*args, update_fields=update_fields, **kwargs)
 
 
 class Invoice(StoreOwnedModel):
@@ -65,6 +72,7 @@ class Invoice(StoreOwnedModel):
         help_text="Rasmda topilmasa, super admin aniqlaguncha bo'sh turadi.",
     )
     invoice_number = models.CharField("raqami", max_length=64, blank=True)
+    search_number = models.TextField("qidiruv uchun raqami", blank=True, editable=False)
     invoice_date = models.DateField("sanasi", null=True, blank=True)
     total_amount = summa("jami")
     discount_amount = summa("chegirma")
@@ -119,6 +127,11 @@ class Invoice(StoreOwnedModel):
     def __str__(self) -> str:
         return f"Nakladnoy №{self.invoice_number or self.pk}"
 
+    def save(self, *args, update_fields=None, **kwargs) -> None:
+        # Kirill "СО54070" va lotin "SO54070" bir xil topiladi.
+        update_fields = skelet_maydonlari(self, update_fields, {"invoice_number": "search_number"})
+        super().save(*args, update_fields=update_fields, **kwargs)
+
 
 class InvoiceFile(models.Model):
     invoice = models.ForeignKey(Invoice, verbose_name="nakladnoy", on_delete=models.CASCADE, related_name="files")
@@ -155,6 +168,9 @@ class InvoiceItem(models.Model):
     # AI takliflari: tasdiqlanganda yangi tovarning kategoriyasi va tavsifi shulardan olinadi.
     category_suggestion = models.CharField("kategoriya taklifi", max_length=150, blank=True)
     description = models.TextField("AI tavsifi", blank=True)
+    # Kirill va lotinda bir xil qidirish uchun (catalog.translit).
+    search_name = models.TextField("qidiruv uchun nomi", blank=True, editable=False)
+    search_category = models.TextField("qidiruv uchun kategoriyasi", blank=True, editable=False)
 
     class Meta:
         db_table = "invoice_items"
@@ -163,10 +179,21 @@ class InvoiceItem(models.Model):
         ordering = ["pk"]
         indexes = [
             models.Index(fields=["unit_price"], name="invoice_item_narx_idx"),
+            GinIndex(fields=["search_name"], opclasses=["gin_trgm_ops"], name="invoice_item_qidiruv_idx"),
         ]
 
     def __str__(self) -> str:
         return self.raw_name
+
+    def skeletlar(self, update_fields=None):
+        """bulk_create save() ni chaqirmaydi: u yerda skeletlar shu bilan to'ldiriladi."""
+        return skelet_maydonlari(
+            self, update_fields, {"raw_name": "search_name", "category_suggestion": "search_category"}
+        )
+
+    def save(self, *args, update_fields=None, **kwargs) -> None:
+        update_fields = self.skeletlar(update_fields)
+        super().save(*args, update_fields=update_fields, **kwargs)
 
     def clean(self) -> None:
         super().clean()
