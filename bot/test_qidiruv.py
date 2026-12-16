@@ -3,13 +3,14 @@ from datetime import timezone as tz
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
-from aiogram.methods import AnswerCallbackQuery, SendMessage
+from aiogram.methods import AnswerCallbackQuery, SendMediaGroup, SendMessage, SendPhoto
 from aiogram.types import CallbackQuery, Message, PhotoSize, Update
 from aiogram.types import Chat as TgChat
 from aiogram.types import User as TgUser
 from django.test import TestCase, override_settings
 
-from invoices.models import Invoice, InvoiceItem, Supplier
+from chats.models import Chat, PhotoRequest
+from invoices.models import Invoice, InvoiceFile, InvoiceItem, Supplier
 from invoices.oqish.mahsulot import MahsulotRasmi
 from invoices.test_mahsulot import rasm
 from stores.models import Store
@@ -187,6 +188,59 @@ class QidiruvBotTest(QidiruvAsosi):
         await self.bos(BOSHQA, NakladnoyCB(amal=KORISH, id=self.invoice.pk))
         javob = [s for s in self.session.sorovlar if isinstance(s, AnswerCallbackQuery)][-1]
         self.assertEqual(javob.text, "Nakladnoy topilmadi.")
+
+
+class RasmVaHavolaTest(QidiruvAsosi):
+    HAVOLA = "https://t.me/c/5828100939/45"
+
+    def setUp(self):
+        super().setUp()
+        dokon = self.invoice.store
+        chat = Chat.objects.create(store=dokon, telegram_id=-1005828100939, title="Lulu")
+        self.invoice.photo_request = PhotoRequest.objects.create(
+            store=dokon, chat=chat, message_id=45, telegram_file_ids=["f1"], sender=self.ali
+        )
+        self.invoice.save()
+        InvoiceFile.objects.create(invoice=self.invoice, file="a.jpg", telegram_file_id="f1")
+        InvoiceFile.objects.create(invoice=self.invoice, file="b.jpg", telegram_file_id="f2")
+
+    def yuborilgan(self, turi):
+        return [s for s in self.session.sorovlar if isinstance(s, turi)]
+
+    async def test_natijada_rasm_va_guruh_havolasi(self):
+        await self.yoz(ALI, "brekfast")
+        rasm = self.yuborilgan(SendPhoto)[-1]
+        self.assertEqual(rasm.photo, "f1")  # birinchi rasm
+        self.assertIn(f'<a href="{self.HAVOLA}">guruhda ko\'rish</a>', rasm.caption)
+        javob = self.oxirgi()
+        self.assertIn(f'nakladnoy <a href="{self.HAVOLA}">#{self.invoice.pk}</a>', javob.text)
+        self.assertTrue(javob.link_preview_options.is_disabled)
+
+    async def test_bir_nechta_nakladnoy_albom(self):
+        boshqa = await Invoice.objects.acreate(
+            store=self.invoice.store, created_by=self.ali, status=Invoice.Status.PENDING
+        )
+        await InvoiceItem.objects.acreate(invoice=boshqa, raw_name="Брекфаст 25x2", unit_price=1)
+        await InvoiceFile.objects.acreate(invoice=boshqa, file="c.jpg", telegram_file_id="f3")
+        await self.yoz(ALI, "brekfast")
+        albom = self.yuborilgan(SendMediaGroup)[-1]
+        self.assertEqual(sorted(m.media for m in albom.media), ["f1", "f3"])
+        self.assertIn(f"Nakladnoy #{boshqa.pk}", [m.caption for m in albom.media])  # guruhsiz: havolasiz
+
+    async def test_oddiy_guruhda_havola_yoq(self):
+        await Chat.objects.filter(title="Lulu").aupdate(telegram_id=-12345)
+        await self.yoz(ALI, "brekfast")
+        self.assertIn(f"nakladnoy #{self.invoice.pk},", self.oxirgi().text)
+
+    async def test_nakladnoyni_ochganda_rasm(self):
+        await self.bos(ALI, NakladnoyCB(amal=KORISH, id=self.invoice.pk))
+        self.assertEqual(self.yuborilgan(SendPhoto)[-1].photo, "f1")
+        self.assertIn(f"Nakladnoy #{self.invoice.pk} · tasdiq kutilmoqda", self.oxirgi().text)
+
+    async def test_yetkazuvchi_royxatida_havola(self):
+        await self.bos(ALI, QidiruvCB(tur="yetkazuvchi"))
+        await self.yoz(ALI, "uzbegim")
+        self.assertIn(f'<b><a href="{self.HAVOLA}">#{self.invoice.pk}</a></b>', self.oxirgi().text)
 
 
 @override_settings(ANTHROPIC_API_KEY="test")

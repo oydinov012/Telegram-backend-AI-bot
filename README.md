@@ -111,6 +111,8 @@ Ruxsat va holat har bosishda bazadan tekshiriladi: eski xabardagi tugma tasdiqla
 - [x] Rasm bilan qidiruv: botga shaxsiy chatda tovar yoki qadoq rasmi yuboriladi, Haiku undan qidiruv
   so'zlarini nakladnoydagi shaklda oladi (`Breakfast` qadog'i -> `Брекфаст`, `чай`) va shular bo'yicha
   qidiriladi; nomda topilmasa kategoriya bo'yicha (`invoices/oqish/mahsulot.py`, rasm 1024px gacha kichraytiriladi)
+- [x] Mahsulot topilganda nakladnoylarning birinchi rasmi albom bo'lib keladi; nakladnoy raqami guruhdagi
+  rasm xabariga havola (`t.me/c/...`, faqat supergroup da, guruh a'zolariga ochiladi)
 - [x] Natijadagi nakladnoyni tugma bilan ochish; tasdiqlanmagan bo'lsa, tasdiqlash va tahrirlash tugmalari ham
 
 Kirill-lotin moslik `catalog/translit.py` da: ikkala yozuv bitta lotin "skelet"ga keltiriladi va

@@ -7,6 +7,8 @@ kategoriya va yetkazib beruvchilar, sana oraliqlari, eng yangi nakladnoy raqamla
 Tur tanlanmasdan yozilgan oddiy matn hamma bo'yicha qidiriladi, shuning uchun bu router eng oxirida
 ulanadi. Kirill va lotin farqi yo'q (invoices.qidiruv).
 Mahsulot rasmi yuborilsa, Haiku undan qidiruv so'zlarini oladi va shular bo'yicha qidiriladi.
+Mahsulot topilganda nakladnoylarning rasmi ham keladi. Nakladnoy raqami guruhdagi rasm xabariga
+havola: uni bosib guruhda aynan shu nakladnoyni ko'rish mumkin.
 Natijadagi nakladnoyni tugma bilan ochish mumkin; tahrirlash huquqi bo'lsa, tasdiqlash tugmalari ham chiqadi.
 """
 
@@ -16,10 +18,18 @@ import logging
 import anthropic
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction, ChatType
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    FSInputFile,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+    LinkPreviewOptions,
+    Message,
+)
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -66,6 +76,8 @@ SANA_NOMLARI = {
     "shu oy": "Shu oy",
     "o'tgan oy": "O'tgan oy",
 }
+HAVOLASIZ = LinkPreviewOptions(is_disabled=True)
+ALBOM_CHEGARASI = 10  # Telegram: bitta albomda ko'pi bilan 10 ta rasm
 CALLBACK_CHEGARASI = 64  # Telegram: callback_data baytlarda
 QATOR_QIDIRUVI = {NOM: qidiruv.nom_boyicha, KATEGORIYA: qidiruv.kategoriya_boyicha}
 NAKLADNOY_QIDIRUVI = {YETKAZUVCHI: qidiruv.yetkazuvchi_boyicha, RAQAM: qidiruv.raqam_boyicha}
@@ -278,8 +290,11 @@ async def qatorlarni_yubor(message: Message, matn: str, topilganlar: list[Invoic
         return
     sarlavha = f"<b>«{escape(matn)}»{turi} bo'yicha {len(topilganlar)} ta natija</b> (eng yangilari)"
     qatorlar = [f"{i}. {natija_qatori(q)}" for i, q in enumerate(topilganlar, 1)]
+    await rasmlarni_yubor(message, list({q.invoice_id: q.invoice for q in topilganlar}.values()))
     await message.answer(
-        "\n\n".join([sarlavha, *qatorlar]), reply_markup=ochish_tugmalari([q.invoice_id for q in topilganlar])
+        "\n\n".join([sarlavha, *qatorlar]),
+        reply_markup=ochish_tugmalari([q.invoice_id for q in topilganlar]),
+        link_preview_options=HAVOLASIZ,
     )
 
 
@@ -292,7 +307,11 @@ async def nakladnoylarni_yubor(message: Message, sarlavha: str, topilganlar: lis
         return
     qatorlar = [f"<b>{sarlavha} ({turi}) bo'yicha {len(topilganlar)} ta nakladnoy</b> (eng yangilari)"]
     qatorlar += [nakladnoy_qatori(n) for n in topilganlar]
-    await message.answer("\n\n".join(qatorlar), reply_markup=ochish_tugmalari([n.pk for n in topilganlar]))
+    await message.answer(
+        "\n\n".join(qatorlar),
+        reply_markup=ochish_tugmalari([n.pk for n in topilganlar]),
+        link_preview_options=HAVOLASIZ,
+    )
 
 
 def natija_qatori(q: InvoiceItem) -> str:
@@ -303,7 +322,7 @@ def natija_qatori(q: InvoiceItem) -> str:
     n = q.invoice
     yetkazuvchi = escape(n.supplier.name) if n.supplier else "yetkazib beruvchi noma'lum"
     sana = n.invoice_date.strftime("%d.%m.%Y") if n.invoice_date else "sanasiz"
-    return f"{nom}\n{yetkazuvchi} · {sana} · nakladnoy #{n.pk}, {n.get_status_display()}"
+    return f"{nom}\n{yetkazuvchi} · {sana} · nakladnoy {raqam_havolasi(n)}, {n.get_status_display()}"
 
 
 def nakladnoy_qatori(n: Invoice) -> str:
@@ -313,15 +332,59 @@ def nakladnoy_qatori(n: Invoice) -> str:
     yetkazuvchi = escape(n.supplier.name) if n.supplier else "yetkazib beruvchi noma'lum"
     raqam = f" · №{escape(n.invoice_number)}" if n.invoice_number else ""
     return (
-        f"<b>#{n.pk}</b> · {sana} · {yetkazuvchi}{raqam}\n"
+        f"<b>{raqam_havolasi(n)}</b> · {sana} · {yetkazuvchi}{raqam}\n"
         f"{n.qatorlar_soni} ta qator, jami {summa(n.total_amount)} · {n.get_status_display()}"
     )
+
+
+# --- Guruhdagi xabar havolasi va nakladnoy rasmlari ---
+
+
+def guruh_havolasi(n: Invoice) -> str:
+    """Guruhdagi rasm xabarining havolasi. Faqat supergroup da bor (ID -100 bilan boshlanadi);
+    oddiy guruh va admindan yuklangan nakladnoyda bo'sh. Havola guruh a'zolariga ochiladi."""
+    sorov = n.photo_request
+    if sorov is None:
+        return ""
+    chat_id = str(sorov.chat.telegram_id)
+    if not chat_id.startswith("-100"):
+        return ""
+    return f"https://t.me/c/{chat_id[4:]}/{sorov.message_id}"
+
+
+def raqam_havolasi(n: Invoice) -> str:
+    """#12 — guruhdagi xabar bo'lsa, unga havola."""
+    havola = guruh_havolasi(n)
+    return f'<a href="{havola}">#{n.pk}</a>' if havola else f"#{n.pk}"
+
+
+def rasm_izohi(n: Invoice) -> str:
+    havola = guruh_havolasi(n)
+    return f"Nakladnoy {raqam_havolasi(n)}" + (f' · <a href="{havola}">guruhda ko\'rish</a>' if havola else "")
+
+
+async def rasmlarni_yubor(message: Message, nakladnoylar: list[Invoice]) -> None:
+    """Har bir nakladnoyning birinchi rasmi (albom). Rasm yuborilmasa ham natija matni baribir boradi."""
+    nakladnoylar = nakladnoylar[:ALBOM_CHEGARASI]
+    fayllar = await sync_to_async(qidiruv.birinchi_rasmlar)([n.pk for n in nakladnoylar])
+    albom = [
+        InputMediaPhoto(media=fayl.telegram_file_id or FSInputFile(fayl.file.path), caption=rasm_izohi(n))
+        for n in nakladnoylar
+        if (fayl := fayllar.get(n.pk))
+    ]
+    try:
+        if len(albom) == 1:
+            await message.answer_photo(albom[0].media, caption=albom[0].caption)
+        elif albom:
+            await message.answer_media_group(albom)
+    except TelegramBadRequest:
+        logger.warning("Qidiruv natijasi rasmlari yuborilmadi", exc_info=True)
 
 
 # --- Nakladnoyni ochish ---
 
 
-def _nakladnoy(invoice_id: int, user: User) -> tuple[str, InlineKeyboardMarkup | None] | None:
+def _nakladnoy(invoice_id: int, user: User) -> tuple[Invoice, str, InlineKeyboardMarkup | None] | None:
     invoice = qidiruv.ochiladigan(user, invoice_id)
     if invoice is None:
         return None
@@ -332,8 +395,8 @@ def _nakladnoy(invoice_id: int, user: User) -> tuple[str, InlineKeyboardMarkup |
         sarlavha=f"· {invoice.get_status_display()}",
     )
     if invoice.status in tasdiq.TAHRIRLANADI and tasdiq.ruxsat_bor(user, invoice):
-        return matn, boshqaruv_tugmalari(invoice.pk, tavsif=user.is_superadmin)
-    return matn, None
+        return invoice, matn, boshqaruv_tugmalari(invoice.pk, tavsif=user.is_superadmin)
+    return invoice, matn, None
 
 
 @router.callback_query(NakladnoyCB.filter(F.amal == KORISH))
@@ -343,5 +406,6 @@ async def nakladnoyni_och(query: CallbackQuery, callback_data: NakladnoyCB, user
         await query.answer("Nakladnoy topilmadi.", show_alert=True)
         return
     await query.answer()
-    matn, markup = natija
+    invoice, matn, markup = natija
+    await rasmlarni_yubor(query.message, [invoice])
     await query.message.answer(matn, reply_markup=markup)
