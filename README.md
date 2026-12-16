@@ -74,6 +74,7 @@ Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuboril
 - [x] Raqamlarni normallashtirish, sana, INN, foizli chegirma, bonus tovarlar
 - [x] Natija bazaga "tasdiq kutilmoqda" holatida yoziladi, har bir urinish (token, narx, xatolar) jurnalda
 - [x] Yuboruvchining shaxsiy chatiga qisqa natija va mos kelmagan qatorlar
+- [x] Mos kelmagan yoki o'qib bo'lmagan nakladnoy rasm bilan super adminga boradi, u botda tavsif yozadi
 - [x] 22 ta haqiqiy rasmda: 19 tasi to'g'ri, bosma nakladnoylarning hammasi ([natija](sinov/README.md))
 - [ ] Haqiqiy guruhda sinalgan
 
