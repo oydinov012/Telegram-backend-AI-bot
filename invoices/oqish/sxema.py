@@ -49,6 +49,7 @@ class Qator(BaseModel):
 
 
 class Nakladnoy(BaseModel):
+    handwritten: bool = Field(False, description="Tovar qatorlari qo'lda yozilgan (bosma hujjat yoki kassa cheki emas)")
     supplier_name: str | None
     supplier_inn: str | None
     supplier_phone: str | None

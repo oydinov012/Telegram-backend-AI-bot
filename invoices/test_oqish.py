@@ -18,7 +18,7 @@ def qator(miqdor, narx, summa, **q):
 
 
 def nakladnoy(*qatorlar, **q):
-    asos = dict.fromkeys(Nakladnoy.model_fields)
+    asos = {**dict.fromkeys(Nakladnoy.model_fields), "handwritten": False}
     return Nakladnoy(**{**asos, "items": list(qatorlar), **q})
 
 
