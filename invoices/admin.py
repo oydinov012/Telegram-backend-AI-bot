@@ -39,6 +39,7 @@ class InvoiceItemInline(admin.TabularInline):
         "discount",
         "total_price",
         "is_bonus",
+        "category_suggestion",
     ]
     autocomplete_fields = ["product"]
 
@@ -64,7 +65,7 @@ class InvoiceAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
     list_select_related = ["supplier", "created_by"]
     autocomplete_fields = ["supplier"]
-    readonly_fields = ["created_by", "photo_request", "created_at"]
+    readonly_fields = ["created_by", "photo_request", "confirmed_by", "confirmed_at", "created_at"]
     inlines = [InvoiceFileInline, InvoiceItemInline, ExtractionJobInline]
 
     def save_model(self, request, obj, form, change):

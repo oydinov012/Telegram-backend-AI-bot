@@ -70,11 +70,13 @@ class VazifaTest(TestCase):
         self.assertEqual(self.invoice.status, Holat.PENDING)
         matn = self.yuborilgan_matn()
         self.assertIn(f"Nakladnoy #{self.invoice.pk} o'qildi", matn)
-        self.assertIn("Yetkazib beruvchi: Chocotash &lt;MChJ&gt; (bazada yo'q)", matn)
+        self.assertIn("Yetkazib beruvchi: Chocotash &lt;MChJ&gt; (bazada yo'q, tasdiqlanganda qo'shiladi)", matn)
         self.assertIn("1. Choy: 2 dona × 1 500 = 3 000, chegirma 300", matn)
         self.assertIn("2. Kalit: 1 × 0 = 0 (bonus)", matn)
         self.assertIn("<b>To'lov:</b> 2 700", matn)
         self.assertNotIn("mos kelmadi", matn)
+        markup = self.xabar_yubor.call_args.kwargs["markup"]
+        self.assertEqual([t.text for t in markup.inline_keyboard[0]], ["✅ Tasdiqlash", "✏️ Tahrirlash"])
         # Claude'ga tayyorlangan JPEG rasm yuborildi.
         rasmlar = self.oqi.call_args.args[1]
         self.assertEqual(len(rasmlar), 1)
@@ -90,7 +92,7 @@ class VazifaTest(TestCase):
         self.assertIn("1-qator: &lt;b&gt;", matn)
         self.assertIn("super adminga ham tekshirish uchun yuborildi", matn)
 
-        # Faqat faol super admin rasm, natija va "Tavsif yozish" tugmasini oladi.
+        # Faqat faol super admin rasm, natija, tasdiqlash/tahrirlash va "Tavsif yozish" tugmalarini oladi.
         [xabar] = self.super_admin_xabarlari()
         chat_id, admin_matni, rasmlar, markup = xabar.args
         self.assertEqual((chat_id, rasmlar), (9, ["f1"]))
@@ -98,8 +100,18 @@ class VazifaTest(TestCase):
         self.assertIn("Yuboruvchi: ali · guruh: Guruh", admin_matni)
         self.assertIn("1-qator: &lt;b&gt;", admin_matni)
         self.assertNotIn("super adminga ham", admin_matni)
-        self.assertEqual(markup.inline_keyboard[0][0].text, "Tavsif yozish")
-        self.assertEqual(markup.inline_keyboard[0][0].callback_data, f"nakl:tavsif:{self.invoice.pk}")
+        tugmalar = {t.text: t.callback_data for qator in markup.inline_keyboard for t in qator}
+        self.assertEqual(
+            tugmalar,
+            {
+                "✅ Tasdiqlash": f"nakl:tasdiq:{self.invoice.pk}",
+                "✏️ Tahrirlash": f"nakl:tahrir:{self.invoice.pk}",
+                "Tavsif yozish": f"nakl:tavsif:{self.invoice.pk}",
+            },
+        )
+        # Yuboruvchi ham tasdiqlash va tahrirlash tugmalarini oladi.
+        [yuboruvchiga] = [c for c in self.xabar_yubor.call_args_list if c.args[0] == 7]
+        self.assertEqual(len(yuboruvchiga.kwargs["markup"].inline_keyboard[0]), 2)
 
     def test_qolda_yozilgan_super_adminga_va_guruhga(self):
         n = nakladnoy(qator(2, 100, 300, raw_name="Пиво"), total=300, handwritten=True)
