@@ -3,11 +3,13 @@ from decimal import Decimal
 
 from django.test import TestCase
 
+from catalog.models import Category, Product
 from stores.models import Store
 from users.models import User
 
+from . import qidiruv
 from .models import Invoice, InvoiceItem, Supplier
-from .qidiruv import qidir
+from .qidiruv import SanaXatosi, qidir, sana_oraligi
 
 Holat = Invoice.Status
 
@@ -30,7 +32,10 @@ class QidiruvTest(TestCase):
             supplier=supplier,
         )
         for nom in nomlar:
-            InvoiceItem.objects.create(invoice=invoice, raw_name=nom, unit_price=Decimal("1000"))
+            nom, kategoriya = nom if isinstance(nom, tuple) else (nom, "")
+            InvoiceItem.objects.create(
+                invoice=invoice, raw_name=nom, unit_price=Decimal("1000"), category_suggestion=kategoriya
+            )
         return invoice
 
     def nomlar(self, user, matn):
@@ -73,3 +78,91 @@ class QidiruvTest(TestCase):
         self.nakladnoy(*[f"Un {i}" for i in range(15)])
         self.assertEqual(self.nomlar(self.ali, " u "), [])
         self.assertEqual(len(qidir(self.ali, "un")), 10)
+
+    # --- Kirill va lotin ---
+
+    def test_lotinda_yozsa_kirilldagini_topadi(self):
+        self.nakladnoy("100гр Брекфаст", "Пакетик 25x2 Жасмин")
+        self.assertEqual(self.nomlar(self.ali, "Brekfast"), ["100гр Брекфаст"])
+        self.assertEqual(self.nomlar(self.ali, "jasmin 25x2"), ["Пакетик 25x2 Жасмин"])
+
+    def test_kirillda_yozsa_lotindagini_topadi(self):
+        self.nakladnoy("Shokolad Alpen Gold")
+        self.assertEqual(self.nomlar(self.ali, "шоколад"), ["Shokolad Alpen Gold"])
+
+    def test_yetkazuvchi_va_raqam_boshqa_yozuvda(self):
+        self.nakladnoy("Choy", supplier=Supplier.objects.create(name="Узбегим"), raqam="СО54070")
+        self.assertEqual(self.nomlar(self.ali, "uzbegim"), ["Choy"])
+        self.assertEqual(self.nomlar(self.ali, "SO54070"), ["Choy"])
+
+    def test_kategoriya_boyicha_ham(self):
+        self.nakladnoy(("Брекфаст", "Choy"), ("Сахар", "Shirinliklar"))
+        self.assertEqual(self.nomlar(self.ali, "choy"), ["Брекфаст"])
+
+    # --- Turlar bo'yicha ---
+
+    def test_nom_boyicha_kategoriyaga_qaramaydi(self):
+        self.nakladnoy(("Брекфаст", "Choy"), "Choy idish")
+        self.assertEqual([q.raw_name for q in qidiruv.nom_boyicha(self.ali, "choy")], ["Choy idish"])
+
+    def test_kategoriya_taklif_yoki_boglangan_tovar(self):
+        ichimlik = Category.objects.create(name="Ичимликлар")
+        invoice = self.nakladnoy(("Брекфаст", "Choy"), "Кола")
+        kola = invoice.items.get(raw_name="Кола")
+        kola.product = Product.objects.create(name="Кола", category=ichimlik)
+        kola.save()
+        self.assertEqual([q.raw_name for q in qidiruv.kategoriya_boyicha(self.ali, "ichimlik")], ["Кола"])
+        self.assertEqual([q.raw_name for q in qidiruv.kategoriya_boyicha(self.ali, "чой")], ["Брекфаст"])
+
+    def test_yetkazuvchi_boyicha_nakladnoylar(self):
+        uzbegim = Supplier.objects.create(name="Uzbegim Choy")
+        birinchi = self.nakladnoy("A", "B", supplier=uzbegim, sana=date(2026, 12, 1))
+        ikkinchi = self.nakladnoy("C", supplier=uzbegim, sana=date(2026, 12, 16))
+        self.nakladnoy("D", supplier=self.dostlik)
+        topildi = qidiruv.yetkazuvchi_boyicha(self.ali, "узбегим")
+        self.assertEqual(topildi, [ikkinchi, birinchi])
+        self.assertEqual([n.qatorlar_soni for n in topildi], [1, 2])
+
+    def test_raqam_qismi_boyicha(self):
+        bor = self.nakladnoy("A", raqam="SO54070")
+        self.nakladnoy("B", raqam="56577")
+        self.assertEqual(qidiruv.raqam_boyicha(self.ali, "4070"), [bor])
+        self.assertEqual(qidiruv.raqam_boyicha(self.ali, "со 54070"), [bor])
+
+    def test_sana_boyicha(self):
+        bor = self.nakladnoy("A", sana=date(2026, 12, 14))
+        self.nakladnoy("B", sana=date(2026, 11, 30))
+        sanasiz = self.nakladnoy("C")  # sana o'qilmagan: yuklangan kuni hisoblanadi
+        _, _, topildi = qidiruv.sana_boyicha(self.ali, "12.2026")
+        self.assertEqual(topildi[0], bor)
+        bugun = sanasiz.created_at.date()
+        _, _, topildi = qidiruv.sana_boyicha(self.ali, "bugun", bugun=bugun)
+        self.assertIn(sanasiz, topildi)
+
+    def test_turlar_ham_dokonni_ajratadi(self):
+        self.nakladnoy("A", raqam="777", dokon=self.boshqa)
+        self.assertEqual(qidiruv.raqam_boyicha(self.ali, "777"), [])
+        self.assertEqual(len(qidiruv.raqam_boyicha(self.super, "777")), 1)
+
+
+class SanaOraligiTest(TestCase):
+    bugun = date(2026, 12, 16)
+
+    def test_shakllar(self):
+        for matn, kutilgan in [
+            ("14.12.2026", (date(2026, 12, 14), date(2026, 12, 14))),
+            ("14.12", (date(2026, 12, 14), date(2026, 12, 14))),
+            ("02.2026", (date(2026, 2, 1), date(2026, 2, 28))),
+            ("bugun", (self.bugun, self.bugun)),
+            ("Kecha", (date(2026, 12, 15), date(2026, 12, 15))),
+            ("1.12 - 14.12", (date(2026, 12, 1), date(2026, 12, 14))),
+            ("14.12 — 1.12", (date(2026, 12, 1), date(2026, 12, 14))),
+            ("11.2026 - 12.2026", (date(2026, 11, 1), date(2026, 12, 31))),
+        ]:
+            with self.subTest(matn=matn):
+                self.assertEqual(sana_oraligi(matn, self.bugun), kutilgan)
+
+    def test_notogri(self):
+        for matn in ["ertaga", "31.02", "13.2026", "", "1 - 2 - 3"]:
+            with self.subTest(matn=matn), self.assertRaises(SanaXatosi):
+                sana_oraligi(matn, self.bugun)

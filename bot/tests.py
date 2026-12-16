@@ -113,9 +113,13 @@ class BotTest(TestCase):
         tugmalar = [t.text for t in javob.reply_markup.keyboard[0]]
         self.assertEqual(tugmalar, ["Qidiruv", "Tarix"])
 
-    async def test_qidiruv_tugmasi_yordam_beradi(self):
+    async def test_qidiruv_tugmasi_turlarni_korsatadi(self):
         [javob] = await self.yubor(1, "Qidiruv")
-        self.assertIn("Mahsulot nomi", javob.text)
+        self.assertIn("Nima bo'yicha qidiramiz?", javob.text)
+        tugmalar = [t.text for qator in javob.reply_markup.inline_keyboard for t in qator]
+        self.assertEqual(
+            tugmalar, ["Mahsulot nomi", "Kategoriya", "Yetkazib beruvchi", "Kelgan sana", "Nakladnoy raqami"]
+        )
 
     async def test_matn_yozilsa_qidiradi(self):
         await self.nakladnoy_yarat()
@@ -129,7 +133,7 @@ class BotTest(TestCase):
         [javob] = await self.yubor(1, "/qidir мука")
         self.assertIn("1 ta natija", javob.text)
         [_, yordam] = await self.yubor(1, "/qidir")
-        self.assertIn("Mahsulot nomi", yordam.text)
+        self.assertIn("Nima bo'yicha qidiramiz?", yordam.text)
 
     async def test_topilmasa_aytadi(self):
         [javob] = await self.yubor(1, "yo'q narsa")

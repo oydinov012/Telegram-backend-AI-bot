@@ -1,48 +1,127 @@
-"""Shaxsiy chatdagi "Qidiruv": nakladnoylardan mahsulot, yetkazib beruvchi yoki raqam bo'yicha topish.
+"""Shaxsiy chatdagi "Qidiruv".
 
-"Qidiruv" tugmasi faqat nimani yozish kerakligini aytadi. Shaxsiy chatga yozilgan boshqa har qanday
-oddiy matn qidiruv so'rovi deb olinadi, shuning uchun bu router eng oxirida ulanadi.
+"Qidiruv" tugmasi qidiruv turlarini ko'rsatadi: mahsulot nomi, kategoriya, yetkazib beruvchi, kelgan
+sana, nakladnoy raqami. Tur tanlangach, keyingi xabar shu tur bo'yicha qidiriladi (bir marta).
+Tur tanlanmasdan yozilgan oddiy matn hamma bo'yicha qidiriladi, shuning uchun bu router eng oxirida
+ulanadi. Kirill va lotin farqi yo'q (invoices.qidiruv).
+Natijadagi nakladnoyni tugma bilan ochish mumkin; tahrirlash huquqi bo'lsa, tasdiqlash tugmalari ham chiqadi.
 """
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, StateFilter
-from aiogram.types import Message
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from asgiref.sync import sync_to_async
 
-from invoices import qidiruv
-from invoices.models import InvoiceItem
+from invoices import qidiruv, tasdiq
+from invoices.models import Invoice, InvoiceItem
+from invoices.qidiruv import KATEGORIYA, NOM, QATOR_TURLARI, RAQAM, SANA, TURLAR, YETKAZUVCHI, SanaXatosi
 from users.models import User
 
+from .callbacks import KORISH, NakladnoyCB, QidiruvCB
 from .matn import escape
-from .natija import summa
+from .natija import boshqaruv_tugmalari, natija_matni, summa
+from .tarix import TARIX
 
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 QIDIRUV = "Qidiruv"
 YORDAM = (
-    "Mahsulot nomi, yetkazib beruvchi yoki nakladnoy raqamini yozing.\n"
-    "Masalan: <i>un</i>, <i>shakar 50</i> yoki <i>56577</i>.\n\n"
-    "Nom rasmda qanday yozilgan bo'lsa, shunday qidiriladi (kirill yoki lotin)."
+    "Nima bo'yicha qidiramiz? Tugmani tanlang.\n\n"
+    "Yoki shunchaki yozing, hamma bo'yicha qidiriladi: <i>un</i>, <i>shakar 50</i> yoki <i>56577</i>.\n"
+    "Kirill yoki lotinda yozish farqi yo'q: <i>brekfast</i> «Брекфаст» ni ham topadi."
 )
+TUR_YORDAMI = {
+    NOM: "Mahsulot nomini yozing, masalan: <i>brekfast</i> yoki <i>чай 100</i>.",
+    KATEGORIYA: "Kategoriyani yozing, masalan: <i>choy</i> yoki <i>ichimliklar</i>.",
+    YETKAZUVCHI: "Yetkazib beruvchi nomini yozing, masalan: <i>uzbegim</i>.",
+    SANA: (
+        "Sanani yozing: <i>14.12.2026</i>, <i>14.12</i>, butun oy <i>12.2026</i>, "
+        "<i>bugun</i>, <i>kecha</i> yoki oraliq <i>1.12 - 14.12</i>."
+    ),
+    RAQAM: "Nakladnoy raqamini yoki uning bir qismini yozing, masalan: <i>SO54070</i>.",
+}
+QATOR_QIDIRUVI = {NOM: qidiruv.nom_boyicha, KATEGORIYA: qidiruv.kategoriya_boyicha}
+NAKLADNOY_QIDIRUVI = {YETKAZUVCHI: qidiruv.yetkazuvchi_boyicha, RAQAM: qidiruv.raqam_boyicha}
+
+
+class QidiruvHolati(StatesGroup):
+    qiymat = State()
+
+
+def turlar_tugmalari() -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for tur, nomi in TURLAR.items():
+        kb.button(text=nomi, callback_data=QidiruvCB(tur=tur))
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def ochish_tugmalari(invoice_idlar: list[int]) -> InlineKeyboardMarkup | None:
+    """Natijadagi har bir nakladnoy uchun bitta "ochish" tugmasi (tartib saqlanadi)."""
+    idlar = list(dict.fromkeys(invoice_idlar))
+    if not idlar:
+        return None
+    kb = InlineKeyboardBuilder()
+    for invoice_id in idlar:
+        kb.button(text=f"📄 #{invoice_id}", callback_data=NakladnoyCB(amal=KORISH, id=invoice_id))
+    kb.adjust(5)
+    return kb.as_markup()
 
 
 @router.message(F.text == QIDIRUV)
-async def qidiruv_tugmasi(message: Message) -> None:
-    await message.answer(YORDAM)
+async def qidiruv_tugmasi(message: Message, state: FSMContext) -> None:
+    await state.clear()  # boshqa tur tanlangan bo'lsa, qaytadan
+    await message.answer(YORDAM, reply_markup=turlar_tugmalari())
+
+
+@router.callback_query(QidiruvCB.filter(F.tur.in_(TURLAR)))
+async def tur_tanlandi(query: CallbackQuery, callback_data: QidiruvCB, state: FSMContext) -> None:
+    await state.set_state(QidiruvHolati.qiymat)
+    await state.update_data(tur=callback_data.tur)
+    await query.answer(TURLAR[callback_data.tur])
+    await query.message.answer(f"<b>{TURLAR[callback_data.tur]} bo'yicha</b>\n{TUR_YORDAMI[callback_data.tur]}")
 
 
 @router.message(Command("qidir"))
 async def qidir_buyrugi(message: Message, user: User, command: CommandObject) -> None:
-    """/qidir un — tugmasiz, bitta xabarda qidirish. So'zsiz /qidir yordamni ko'rsatadi."""
+    """/qidir un — tugmasiz, bitta xabarda hamma bo'yicha qidirish. So'zsiz /qidir yordamni ko'rsatadi."""
     if not command.args:
-        await message.answer(YORDAM)
+        await message.answer(YORDAM, reply_markup=turlar_tugmalari())
         return
     await natijani_yubor(message, user, command.args)
 
 
-# StateFilter(None): keyinchalik tahrirlash kabi biror qiymat kutilayotganda matn qidiruvga ketmaydi.
+# "Tarix" tugmasi qidiruv so'rovi bo'lib ketmasin.
+@router.message(StateFilter(QidiruvHolati.qiymat), F.text, ~F.text.startswith("/"), F.text != TARIX)
+async def tur_boyicha(message: Message, user: User, state: FSMContext) -> None:
+    tur = (await state.get_data())["tur"]
+    await state.clear()
+    matn = message.text
+    if tur in QATOR_TURLARI:
+        topilganlar = await sync_to_async(QATOR_QIDIRUVI[tur])(user, matn)
+        await qatorlarni_yubor(message, matn, topilganlar, TURLAR[tur].lower())
+        return
+    if tur == SANA:
+        try:
+            dan, gacha, topilganlar = await sync_to_async(qidiruv.sana_boyicha)(user, matn)
+        except SanaXatosi:
+            await state.set_state(QidiruvHolati.qiymat)  # qayta yozsin
+            await state.update_data(tur=tur)
+            await message.answer(f"Sanani tushunmadim.\n{TUR_YORDAMI[SANA]}")
+            return
+        sarlavha = dan.strftime("%d.%m.%Y") + ("" if dan == gacha else " – " + gacha.strftime("%d.%m.%Y"))
+    else:
+        topilganlar = await sync_to_async(NAKLADNOY_QIDIRUVI[tur])(user, matn)
+        sarlavha = f"«{escape(matn)}»"
+    await nakladnoylarni_yubor(message, sarlavha, topilganlar, tur)
+
+
+# StateFilter(None): tahrirlash kabi biror qiymat kutilayotganda matn qidiruvga ketmaydi.
 @router.message(F.text, ~F.text.startswith("/"), StateFilter(None))
 async def matnli_qidiruv(message: Message, user: User) -> None:
     await natijani_yubor(message, user, message.text)
@@ -50,12 +129,33 @@ async def matnli_qidiruv(message: Message, user: User) -> None:
 
 async def natijani_yubor(message: Message, user: User, matn: str) -> None:
     topilganlar = await sync_to_async(qidiruv.qidir)(user, matn)
+    await qatorlarni_yubor(message, matn, topilganlar)
+
+
+async def qatorlarni_yubor(message: Message, matn: str, topilganlar: list[InvoiceItem], tur: str = "") -> None:
+    turi = f" ({tur})" if tur else ""
     if not topilganlar:
-        await message.answer(f"«{escape(matn)}» bo'yicha hech narsa topilmadi.\n\n{YORDAM}")
+        await message.answer(
+            f"«{escape(matn)}»{turi} bo'yicha hech narsa topilmadi.\n\n{YORDAM}", reply_markup=turlar_tugmalari()
+        )
         return
-    sarlavha = f"<b>«{escape(matn)}» bo'yicha {len(topilganlar)} ta natija</b> (eng yangilari)"
+    sarlavha = f"<b>«{escape(matn)}»{turi} bo'yicha {len(topilganlar)} ta natija</b> (eng yangilari)"
     qatorlar = [f"{i}. {natija_qatori(q)}" for i, q in enumerate(topilganlar, 1)]
-    await message.answer("\n\n".join([sarlavha, *qatorlar]))
+    await message.answer(
+        "\n\n".join([sarlavha, *qatorlar]), reply_markup=ochish_tugmalari([q.invoice_id for q in topilganlar])
+    )
+
+
+async def nakladnoylarni_yubor(message: Message, sarlavha: str, topilganlar: list[Invoice], tur: str) -> None:
+    turi = TURLAR[tur].lower()
+    if not topilganlar:
+        await message.answer(
+            f"{sarlavha} ({turi}) bo'yicha nakladnoy topilmadi.\n\n{YORDAM}", reply_markup=turlar_tugmalari()
+        )
+        return
+    qatorlar = [f"<b>{sarlavha} ({turi}) bo'yicha {len(topilganlar)} ta nakladnoy</b> (eng yangilari)"]
+    qatorlar += [nakladnoy_qatori(n) for n in topilganlar]
+    await message.answer("\n\n".join(qatorlar), reply_markup=ochish_tugmalari([n.pk for n in topilganlar]))
 
 
 def natija_qatori(q: InvoiceItem) -> str:
@@ -67,3 +167,44 @@ def natija_qatori(q: InvoiceItem) -> str:
     yetkazuvchi = escape(n.supplier.name) if n.supplier else "yetkazib beruvchi noma'lum"
     sana = n.invoice_date.strftime("%d.%m.%Y") if n.invoice_date else "sanasiz"
     return f"{nom}\n{yetkazuvchi} · {sana} · nakladnoy #{n.pk}, {n.get_status_display()}"
+
+
+def nakladnoy_qatori(n: Invoice) -> str:
+    """#12 · 14.12.2026 · Do'stlik MChJ · №SO54070
+    9 ta qator, jami 1 250 000 · tasdiq kutilmoqda"""
+    sana = n.invoice_date.strftime("%d.%m.%Y") if n.invoice_date else f"yuklangan {n.created_at:%d.%m.%Y}"
+    yetkazuvchi = escape(n.supplier.name) if n.supplier else "yetkazib beruvchi noma'lum"
+    raqam = f" · №{escape(n.invoice_number)}" if n.invoice_number else ""
+    return (
+        f"<b>#{n.pk}</b> · {sana} · {yetkazuvchi}{raqam}\n"
+        f"{n.qatorlar_soni} ta qator, jami {summa(n.total_amount)} · {n.get_status_display()}"
+    )
+
+
+# --- Nakladnoyni ochish ---
+
+
+def _nakladnoy(invoice_id: int, user: User) -> tuple[str, InlineKeyboardMarkup | None] | None:
+    invoice = qidiruv.ochiladigan(user, invoice_id)
+    if invoice is None:
+        return None
+    matn = natija_matni(
+        invoice,
+        tasdiq.arifmetika(invoice),
+        rasmdagi_yetkazuvchi=tasdiq.rasmdagi_yetkazuvchi(invoice),
+        sarlavha=f"· {invoice.get_status_display()}",
+    )
+    if invoice.status in tasdiq.TAHRIRLANADI and tasdiq.ruxsat_bor(user, invoice):
+        return matn, boshqaruv_tugmalari(invoice.pk, tavsif=user.is_superadmin)
+    return matn, None
+
+
+@router.callback_query(NakladnoyCB.filter(F.amal == KORISH))
+async def nakladnoyni_och(query: CallbackQuery, callback_data: NakladnoyCB, user: User) -> None:
+    natija = await sync_to_async(_nakladnoy)(callback_data.id, user)
+    if natija is None:
+        await query.answer("Nakladnoy topilmadi.", show_alert=True)
+        return
+    await query.answer()
+    matn, markup = natija
+    await query.message.answer(matn, reply_markup=markup)
