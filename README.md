@@ -70,7 +70,7 @@ Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuboril
 - [x] Celery navbati va alohida `worker` konteyneri: o'qish botni to'xtatmaydi
 - [x] Qabul qilingan rasm shu paytda Telegram'dan yuklab olinadi va nakladnoy sifatida saqlanadi
 - [x] Rasm tayyorlash: EXIF bo'yicha burish, kichraytirish, sifat tekshiruvi (kichik, qorong'i, xira)
-- [x] Claude Haiku 5.5, arifmetika mos kelmasa Sonnet 5.5; Haiku aytgan burilish bo'yicha to'g'rilangan rasm bilan
+- [x] Faqat Claude Haiku 5.5: arifmetika mos kelmasa qayta o'qilmaydi, natija super adminga yuboriladi
 - [x] Raqamlarni normallashtirish, sana, INN, foizli chegirma, bonus tovarlar
 - [x] Natija bazaga "tasdiq kutilmoqda" holatida yoziladi, har bir urinish (token, narx, xatolar) jurnalda
 - [x] Yuboruvchining shaxsiy chatiga qisqa natija va mos kelmagan qatorlar

@@ -11,7 +11,7 @@ from users.models import User
 
 from . import services
 from .models import ExtractionJob, Invoice, Supplier
-from .oqish.claude import HAIKU, SONNET, Urinish
+from .oqish.claude import HAIKU, Urinish
 from .test_oqish import nakladnoy, qator
 
 MEDIA = tempfile.mkdtemp()
@@ -79,21 +79,13 @@ class XizmatTest(TestCase):
     def test_mos_kelmasa_ham_tasdiqqa_yuboriladi(self):
         invoice = self.yarat()
         notogri = nakladnoy(qator(2, 100, 300), total=300)
-        urinishlar = [Urinish(HAIKU, notogri, ["1-qator"]), Urinish(SONNET, notogri, ["1-qator"])]
-        services.natijani_yoz(invoice.pk, urinishlar)
+        services.natijani_yoz(invoice.pk, [Urinish(HAIKU, notogri, ["1-qator"])])
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, Holat.PENDING)
         self.assertEqual(
             list(invoice.extraction_jobs.order_by("pk").values_list("model", "status")),
-            [(HAIKU, "mismatch"), (SONNET, "mismatch")],
+            [(HAIKU, "mismatch")],
         )
-
-    def test_sonnet_javob_bermasa_haiku_natijasi_olinadi(self):
-        invoice = self.yarat()
-        haiku = nakladnoy(qator(2, 100, 300), total=300, invoice_number="7")
-        services.natijani_yoz(invoice.pk, [Urinish(HAIKU, haiku, ["x"]), Urinish(SONNET, None, ["javob olinmadi"])])
-        invoice.refresh_from_db()
-        self.assertEqual((invoice.status, invoice.invoice_number), (Holat.PENDING, "7"))
 
     def test_hech_narsa_oqilmasa_xato_holati(self):
         invoice = self.yarat()

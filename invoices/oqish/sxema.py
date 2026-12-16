@@ -1,7 +1,7 @@
 """Claude qaytaradigan JSON sxemasi. Maydon nomlari inglizcha: model ularni yaxshiroq tushunadi."""
 
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, Field
 
@@ -49,10 +49,6 @@ class Qator(BaseModel):
 
 
 class Nakladnoy(BaseModel):
-    rotations: list[Literal[0, 90, 180, 270]] = Field(
-        default_factory=list,
-        description="Har bir rasm uchun: matn to'g'ri turishi uchun soat mili bo'yicha burish burchagi",
-    )
     supplier_name: str | None
     supplier_inn: str | None
     supplier_phone: str | None

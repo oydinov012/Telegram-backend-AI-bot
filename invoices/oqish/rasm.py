@@ -14,7 +14,7 @@ def tayyorla(xom: bytes) -> tuple[bytes, list[str]]:
     """JPEG baytlari va sifat haqidagi ogohlantirishlarni qaytaradi.
 
     Telefon rasmni yon tomonga saqlab, burilishni EXIF'ga yozishi mumkin: rasm shu bo'yicha
-    to'g'rilanadi. Hujjatning o'zi qiyshiq suratga olingan bo'lsa, buni model aytadi (rotations).
+    to'g'rilanadi. Hujjatning o'zi yon yoki teskari suratga olingan bo'lsa, Haiku uni shundayicha o'qiydi.
     """
     with Image.open(io.BytesIO(xom)) as asl:
         rasm = ImageOps.exif_transpose(asl).convert("RGB")
@@ -34,14 +34,6 @@ def sifatni_tekshir(rasm: Image.Image) -> list[str]:
     if ImageStat.Stat(kulrang.filter(ImageFilter.FIND_EDGES)).stddev[0] < MIN_KESKINLIK:
         ogohlantirishlar.append("rasm xira")
     return ogohlantirishlar
-
-
-def burish(jpeg_baytlar: bytes, gradus: int) -> bytes:
-    """Rasmni soat mili bo'yicha buradi. Pillow'da musbat burchak soat miliga teskari."""
-    if gradus % 360 == 0:
-        return jpeg_baytlar
-    with Image.open(io.BytesIO(jpeg_baytlar)) as rasm:
-        return jpeg(rasm.rotate(-gradus, expand=True))
 
 
 def jpeg(rasm: Image.Image) -> bytes:

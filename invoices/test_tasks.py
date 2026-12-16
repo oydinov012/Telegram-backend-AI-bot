@@ -12,7 +12,7 @@ from users.models import User
 
 from . import services
 from .models import Invoice
-from .oqish.claude import HAIKU, SONNET, Urinish
+from .oqish.claude import HAIKU, Urinish
 from .tasks import nakladnoyni_oqi
 from .test_oqish import nakladnoy, qator, rasm_baytlari
 
@@ -77,7 +77,7 @@ class VazifaTest(TestCase):
 
     def test_mos_kelmagan_qatorlar_korsatiladi(self):
         n = nakladnoy(qator(2, 100, 300), total=300)
-        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: xato"]), Urinish(SONNET, n, ["1-qator: <b>"])]
+        self.oqi.return_value = [Urinish(HAIKU, n, ["1-qator: <b>"])]
         self.ishga_tushir()
         self.assertEqual(self.invoice.status, Holat.PENDING)
         matn = self.yuborilgan_matn()

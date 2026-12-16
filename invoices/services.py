@@ -75,7 +75,7 @@ def natijani_yoz(invoice_id: int, urinishlar: list[Urinish]) -> Invoice | None:
 
 
 def tanlangan_urinish(urinishlar: list[Urinish]) -> Urinish | None:
-    """Nakladnoyga yoziladigan urinish: javob bergan oxirgisi (odatda Sonnet, u javob bermasa Haiku)."""
+    """Nakladnoyga yoziladigan urinish: javob bergan oxirgisi."""
     return next((u for u in reversed(urinishlar) if u.malumot is not None), None)
 
 

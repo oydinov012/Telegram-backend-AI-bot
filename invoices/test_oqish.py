@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 from PIL import Image
 
-from .oqish.claude import HAIKU, SONNET, oqi
-from .oqish.rasm import burish, tayyorla
+from .oqish.claude import HAIKU, oqi
+from .oqish.rasm import tayyorla
 from .oqish.sxema import Nakladnoy, Qator, raqam
 from .oqish.tekshiruv import narxni_tikla, tekshir
 
@@ -18,7 +18,7 @@ def qator(miqdor, narx, summa, **q):
 
 
 def nakladnoy(*qatorlar, **q):
-    asos = {**dict.fromkeys(Nakladnoy.model_fields), "rotations": []}
+    asos = dict.fromkeys(Nakladnoy.model_fields)
     return Nakladnoy(**{**asos, "items": list(qatorlar), **q})
 
 
@@ -124,17 +124,6 @@ class RasmTest(SimpleTestCase):
         jpeg, _ = tayyorla(rasm_baytlari((4000, 3000)))
         self.assertEqual(max(ochish(jpeg).size), 2576)
 
-    def test_soat_mili_boyicha_burish(self):
-        burilgan = ochish(burish(rasm_baytlari((800, 1200)), 90))
-        self.assertEqual(burilgan.size, (1200, 800))
-        # Chap yuqoridagi qora belgi soat mili bo'yicha burilganda o'ng yuqoriga o'tadi.
-        self.assertLess(burilgan.getpixel((1190, 10))[0], 60)
-        self.assertGreater(burilgan.getpixel((10, 10))[0], 200)
-
-    def test_nol_gradus_ozgartirmaydi(self):
-        baytlar = rasm_baytlari()
-        self.assertIs(burish(baytlar, 0), baytlar)
-
     def test_yaxshi_rasm_ogohlantirishsiz(self):
         rasm = Image.new("RGB", (800, 1200), "white")
         for y in range(0, 1200, 20):  # matn qatorlariga o'xshash chiziqlar
@@ -174,28 +163,22 @@ class ClaudeTest(SimpleTestCase):
     def setUp(self):
         self.rasm = rasm_baytlari()
 
-    def test_haiku_togri_oqisa_sonnet_chaqirilmaydi(self):
+    def test_haiku_togri_oqiydi(self):
         client = SoxtaClient(TOGRI)
         urinishlar = oqi(client, [self.rasm])
         self.assertEqual([u.model for u in urinishlar], [HAIKU])
         self.assertTrue(urinishlar[-1].togri)
         self.assertAlmostEqual(urinishlar[0].narx_usd, (1000 * 0.10 + 500 * 0.50) / 1e6)
 
-    def test_arifmetika_mos_kelmasa_sonnet_qayta_oqiydi(self):
-        urinishlar = oqi(SoxtaClient(NOTOGRI, TOGRI), [self.rasm])
-        self.assertEqual([u.model for u in urinishlar], [HAIKU, SONNET])
+    def test_arifmetika_mos_kelmasa_qayta_oqilmaydi(self):
+        client = SoxtaClient(NOTOGRI, TOGRI)
+        urinishlar = oqi(client, [self.rasm])
+        self.assertEqual(len(client.sorovlar), 1)
+        self.assertEqual([u.model for u in urinishlar], [HAIKU])
         self.assertFalse(urinishlar[0].togri)
-        self.assertTrue(urinishlar[-1].togri)
-
-    def test_sonnetga_togrilangan_rasm_beriladi(self):
-        burilgan = nakladnoy(qator(2, 100, 300), total=300, rotations=[90])
-        client = SoxtaClient(burilgan, TOGRI)
-        oqi(client, [self.rasm])
-        haiku_rasmi, sonnet_rasmi = (s["messages"][0]["content"][0]["source"]["data"] for s in client.sorovlar)
-        self.assertNotEqual(haiku_rasmi, sonnet_rasmi)
 
     def test_javob_kelmasa_xato_yoziladi(self):
-        urinishlar = oqi(SoxtaClient(None, None), [self.rasm])
+        urinishlar = oqi(SoxtaClient(None), [self.rasm])
         self.assertIn("javob olinmadi", urinishlar[-1].xatolar[0])
         self.assertFalse(urinishlar[-1].togri)
 
