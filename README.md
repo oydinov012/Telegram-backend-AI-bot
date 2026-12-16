@@ -80,10 +80,25 @@ Hozircha faqat rasm sifatida yuborilganlar qabul qilinadi, fayl sifatida yuboril
 - [ ] Haqiqiy guruhda sinalgan
 
 O'qish kodi `invoices/oqish/` da, u Django'ga bog'lanmagan va sinov skripti ham shuni ishlatadi.
-Vaqtinchalik API xatosida vazifa 1, 2, 4 daqiqadan keyin qayta uriniladi. Natijani tahrirlash va tasdiqlash
-6-bosqichda qo'shiladi, hozircha nakladnoyni adminda ko'rish va tuzatish mumkin.
+Vaqtinchalik API xatosida vazifa 1, 2, 4 daqiqadan keyin qayta uriniladi.
 
 Worker logi: `docker compose logs -f worker`.
+
+## 6-bosqich: tahrirlash va tasdiqlash
+
+- [x] Natija xabarida "Tasdiqlash" va "Tahrirlash" tugmalari: yuboruvchiga ham, super adminga ham
+- [x] Tasdiqlay va tahrirlay oladiganlar: nakladnoyni yuborgan odam va super admin (qo'lda yozilganni ham)
+- [x] Bosh qism: yetkazib beruvchi (nom yoki INN, bazada bo'lmasa qo'shiladi), raqam, sana, jami, to'lov
+- [x] Qatorlar: nom, miqdor, narx, summa, qatorni o'chirish (tasdiq so'raladi). Yangi qator qo'shish adminda
+- [x] Har tahrirdan keyin arifmetika qayta tekshiriladi va yangilangan natija keladi
+- [x] Tasdiqlanganda: yetkazib beruvchi rasmdagi nom/INN bo'yicha topiladi yoki yaratiladi, har bir qator
+  tovarga bog'lanadi (nomi bo'yicha topiladi yoki AI tavsifi bilan yaratiladi), AI taklif qilgan kategoriya
+  bazada bo'lmasa u ham yaratiladi
+- [x] Super admin tasdiqlasa, yuboruvchiga xabar boradi; qo'lda yozilganning guruhdagi xabari "tasdiqlandi" bo'ladi
+- [ ] Haqiqiy guruhda sinalgan
+
+Mantiq `invoices/tasdiq.py` da (botga bog'lanmagan), bot tomoni `bot/tasdiq.py` da.
+Ruxsat va holat har bosishda bazadan tekshiriladi: eski xabardagi tugma tasdiqlangan nakladnoyni o'zgartirmaydi.
 
 ## Ishga tushirish
 

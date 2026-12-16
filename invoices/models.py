@@ -96,6 +96,15 @@ class Invoice(StoreOwnedModel):
         blank=True,
         help_text="Haiku to'g'ri o'qiy olmagan nakladnoy haqida super admin botda yozgan izoh.",
     )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="tasdiqlagan",
+        on_delete=models.PROTECT,
+        related_name="confirmed_invoices",
+        null=True,
+        blank=True,
+    )
+    confirmed_at = models.DateTimeField("tasdiqlangan vaqti", null=True, blank=True)
     created_at = models.DateTimeField("yuklangan", auto_now_add=True)
 
     class Meta:
@@ -143,6 +152,9 @@ class InvoiceItem(models.Model):
     is_bonus = models.BooleanField(
         "bonus", default=False, help_text="Aksiya sifatida tekin berilgan: jamiga va narx qidiruviga kirmaydi."
     )
+    # AI takliflari: tasdiqlanganda yangi tovarning kategoriyasi va tavsifi shulardan olinadi.
+    category_suggestion = models.CharField("kategoriya taklifi", max_length=150, blank=True)
+    description = models.TextField("AI tavsifi", blank=True)
 
     class Meta:
         db_table = "invoice_items"

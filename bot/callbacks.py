@@ -25,3 +25,22 @@ class NakladnoyCB(CallbackData, prefix="nakl"):
 
 # Super admin: Haiku to'g'ri o'qiy olmagan nakladnoyga tavsif yozish
 TAVSIF = "tavsif"
+# Yuboruvchi va super admin: o'qilgan nakladnoyni tasdiqlash va tahrirlash menyusi
+TASDIQ, TAHRIR, QATORLAR, ORQAGA = "tasdiq", "tahrir", "qatorlar", "orqaga"
+
+
+class MaydonCB(CallbackData, prefix="maydon"):
+    """Nakladnoy bosh qismidagi maydonni o'zgartirish (invoices.tasdiq.BOSH_MAYDONLAR)."""
+
+    maydon: str
+    id: int
+
+
+class QatorCB(CallbackData, prefix="qator"):
+    """Nakladnoy qatori: `amal` menyu, maydon nomi (QATOR_MAYDONLAR) yoki o'chirish. `id` qator ID si."""
+
+    amal: str
+    id: int
+
+
+QATOR_MENYU, OCHIR, OCHIR_HA = "menyu", "ochir", "ochir_ha"

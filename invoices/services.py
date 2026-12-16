@@ -116,7 +116,7 @@ def jurnalga_yoz(invoice: Invoice, urinish: Urinish) -> ExtractionJob:
         invoice=invoice,
         model=urinish.model,
         status=holat,
-        # Kategoriya taklifi va tavsif shu yerda saqlanadi: ularni tasdiqlash oqimi o'qiydi.
+        # To'liq javob: tasdiqlashda rasmdagi yetkazib beruvchi nomi, INN va telefoni shu yerdan olinadi.
         result=urinish.malumot.model_dump(mode="json") if urinish.malumot else None,
         errors=urinish.xatolar,
         input_tokens=urinish.kirish_tokenlari,
@@ -137,6 +137,8 @@ def qator_yoz(invoice: Invoice, q: Qator) -> InvoiceItem:
         discount=chegirma(q),
         total_price=pul(q.line_total),
         is_bonus=q.is_bonus,
+        category_suggestion=" ".join((q.category_suggestion or "").split())[:150],
+        description=(q.description or "").strip(),
     )
 
 

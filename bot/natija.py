@@ -6,9 +6,21 @@ from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from invoices.models import Invoice
-from invoices.oqish.claude import Urinish
+from invoices.tasdiq import BOSH_MAYDONLAR, QATOR_MAYDONLAR
 
-from .callbacks import TAVSIF, NakladnoyCB
+from .callbacks import (
+    OCHIR,
+    OCHIR_HA,
+    ORQAGA,
+    QATOR_MENYU,
+    QATORLAR,
+    TAHRIR,
+    TASDIQ,
+    TAVSIF,
+    MaydonCB,
+    NakladnoyCB,
+    QatorCB,
+)
 from .matn import escape
 
 KORSATILADIGAN_QATORLAR = 30  # Telegram xabari 4096 belgidan oshmasligi uchun
@@ -22,17 +34,23 @@ def summa(qiymat: Decimal | None) -> str:
     return f"{qiymat.normalize():,f}".replace(",", " ").replace(".", ",")
 
 
-def natija_matni(invoice: Invoice, urinish: Urinish, ogohlantirishlar: list[str]) -> str:
-    """urinish: nakladnoyga yozilgan AI javobi. Undan rasmdagi yetkazib beruvchi nomi va xatolar olinadi."""
+def natija_matni(
+    invoice: Invoice,
+    xatolar: list[str],
+    ogohlantirishlar: list[str] = (),
+    rasmdagi_yetkazuvchi: str = "",
+    sarlavha: str = "o'qildi",
+) -> str:
+    """xatolar: arifmetika tekshiruvi. rasmdagi_yetkazuvchi: bazada topilmagan yetkazib beruvchining AI o'qigan nomi."""
     if invoice.supplier:
         yetkazuvchi = escape(invoice.supplier.name)
-    elif urinish.malumot and urinish.malumot.supplier_name:
-        yetkazuvchi = f"{escape(urinish.malumot.supplier_name)} (bazada yo'q)"
+    elif rasmdagi_yetkazuvchi:
+        yetkazuvchi = f"{escape(rasmdagi_yetkazuvchi)} (bazada yo'q, tasdiqlanganda qo'shiladi)"
     else:
         yetkazuvchi = "rasmda topilmadi"
     sana = invoice.invoice_date.strftime("%d.%m.%Y") if invoice.invoice_date else "—"
     qismlar = [
-        f"<b>Nakladnoy #{invoice.pk} o'qildi</b>",
+        f"<b>Nakladnoy #{invoice.pk} {sarlavha}</b>",
         f"Yetkazib beruvchi: {yetkazuvchi}",
         f"Raqami: {escape(invoice.invoice_number) or '—'}, sanasi: {sana}",
         "",
@@ -54,9 +72,9 @@ def natija_matni(invoice: Invoice, urinish: Urinish, ogohlantirishlar: list[str]
     if invoice.payable_amount is not None:
         qismlar.append(f"<b>To'lov:</b> {summa(invoice.payable_amount)}")
 
-    if urinish.xatolar:
+    if xatolar:
         qismlar += ["", "⚠️ <b>Arifmetika mos kelmadi, rasm bilan solishtirib tekshiring:</b>"]
-        qismlar += [f"• {escape(x)}" for x in urinish.xatolar[:KORSATILADIGAN_XATOLAR]]
+        qismlar += [f"• {escape(x)}" for x in xatolar[:KORSATILADIGAN_XATOLAR]]
     if ogohlantirishlar:
         qismlar += ["", f"⚠️ Rasm sifati: {', '.join(ogohlantirishlar)}."]
     return "\n".join(qismlar)
@@ -71,6 +89,7 @@ def xato_matni(invoice: Invoice) -> str:
 
 GURUH_QAYTA_ISHLANMOQDA = "⏳ Qayta ishlanmoqda: qo'lda yozilgan nakladnoyni super admin ko'rib chiqadi."
 GURUH_KORIB_CHIQILDI = "✅ Qo'lda yozilgan nakladnoy super admin tomonidan ko'rib chiqildi."
+GURUH_TASDIQLANDI = "✅ Qo'lda yozilgan nakladnoy tasdiqlandi."
 
 
 def qolyozma_matni(invoice: Invoice) -> str:
@@ -105,4 +124,52 @@ def super_admin_matni(invoice: Invoice, tafsilot: str, sarlavha: str = "Haiku to
 def tavsif_tugmasi(invoice_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text="Tavsif yozish", callback_data=NakladnoyCB(amal=TAVSIF, id=invoice_id))
+    return kb.as_markup()
+
+
+def boshqaruv_tugmalari(invoice_id: int, tavsif: bool = False) -> InlineKeyboardMarkup:
+    """O'qilgan nakladnoy tagidagi tugmalar. tavsif: super admin uchun "Tavsif yozish" ham."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text="✅ Tasdiqlash", callback_data=NakladnoyCB(amal=TASDIQ, id=invoice_id))
+    kb.button(text="✏️ Tahrirlash", callback_data=NakladnoyCB(amal=TAHRIR, id=invoice_id))
+    if tavsif:
+        kb.button(text="Tavsif yozish", callback_data=NakladnoyCB(amal=TAVSIF, id=invoice_id))
+    kb.adjust(2, 1)
+    return kb.as_markup()
+
+
+def tahrir_menyusi(invoice_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for maydon, nomi in BOSH_MAYDONLAR.items():
+        kb.button(text=nomi, callback_data=MaydonCB(maydon=maydon, id=invoice_id))
+    kb.button(text="Qatorlar", callback_data=NakladnoyCB(amal=QATORLAR, id=invoice_id))
+    kb.button(text="⬅️ Orqaga", callback_data=NakladnoyCB(amal=ORQAGA, id=invoice_id))
+    kb.adjust(2, 2, 2, 1)
+    return kb.as_markup()
+
+
+def qatorlar_menyusi(invoice: Invoice) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for i, q in enumerate(list(invoice.items.all())[:KORSATILADIGAN_QATORLAR], 1):
+        nom = q.raw_name if len(q.raw_name) <= 30 else q.raw_name[:29] + "…"
+        kb.button(text=f"{i}. {nom}", callback_data=QatorCB(amal=QATOR_MENYU, id=q.pk))
+    kb.button(text="⬅️ Orqaga", callback_data=NakladnoyCB(amal=TAHRIR, id=invoice.pk))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def qator_menyusi(item_id: int, invoice_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for maydon, nomi in QATOR_MAYDONLAR.items():
+        kb.button(text=nomi, callback_data=QatorCB(amal=maydon, id=item_id))
+    kb.button(text="🗑 O'chirish", callback_data=QatorCB(amal=OCHIR, id=item_id))
+    kb.button(text="⬅️ Orqaga", callback_data=NakladnoyCB(amal=QATORLAR, id=invoice_id))
+    kb.adjust(2, 2, 1, 1)
+    return kb.as_markup()
+
+
+def ochirish_tasdigi(item_id: int, invoice_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="Ha, o'chirilsin", callback_data=QatorCB(amal=OCHIR_HA, id=item_id))
+    kb.button(text="Yo'q", callback_data=QatorCB(amal=QATOR_MENYU, id=item_id))
     return kb.as_markup()
