@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.test import TestCase
+from django.utils import timezone
 
 from catalog.models import Category, Product
 from stores.models import Store
@@ -135,7 +136,7 @@ class QidiruvTest(TestCase):
         sanasiz = self.nakladnoy("C")  # sana o'qilmagan: yuklangan kuni hisoblanadi
         _, _, topildi = qidiruv.sana_boyicha(self.ali, "12.2026")
         self.assertEqual(topildi[0], bor)
-        bugun = sanasiz.created_at.date()
+        bugun = timezone.localdate(sanasiz.created_at)  # qidiruv Toshkent vaqti bilan ishlaydi
         _, _, topildi = qidiruv.sana_boyicha(self.ali, "bugun", bugun=bugun)
         self.assertIn(sanasiz, topildi)
 
