@@ -6,7 +6,7 @@ sana, narx va yetkazib beruvchi bo'yicha topish mumkin.
 
 ## Texnologiyalar
 
-Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docker Compose, Nginx.
+Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docker Compose, Caddy (HTTPS).
 
 ## Ish tartibi
 
@@ -24,7 +24,7 @@ Python, aiogram 3, Django, Celery + Redis, PostgreSQL (pgvector, pg_trgm), Docke
 
 ## 1-bosqich: poydevor
 
-- [x] Docker Compose: Django, PostgreSQL (pgvector, pg_trgm), Redis, Nginx
+- [x] Docker Compose: Django, PostgreSQL (pgvector, pg_trgm), Redis, Caddy (HTTPS)
 - [x] Maxsus `User` modeli (`AbstractUser` vorisi) birinchi migratsiyadan
 - [x] `stores` jadvali va foydalanuvchining do'konga bog'lanishi (2-versiya uchun)
 
@@ -127,7 +127,7 @@ docker compose up -d --build
 docker compose exec web python manage.py createsuperuser
 ```
 
-Admin panel: http://localhost:8080/admin/
+Admin panel: https://DOMEN/admin/ (lokal: DOMAIN=localhost, sertifikat ogohlantirishi chiqishi mumkin)
 
 Testlar: `docker compose exec web python manage.py test`
 

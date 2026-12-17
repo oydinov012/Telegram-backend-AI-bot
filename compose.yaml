@@ -62,13 +62,18 @@ services:
       retries: 10
     restart: unless-stopped
 
-  nginx:
-    image: nginx:1.28-alpine
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?.env faylida DOMAIN yo'q (masalan nakladnoy.example.uz)}
     ports:
-      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      - "80:80"
+      - "443:443"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - static:/static:ro
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       web: {condition: service_healthy}
     restart: unless-stopped
@@ -78,3 +83,5 @@ volumes:
   redis:
   static:
   media:
+  caddy_data:
+  caddy_config:
