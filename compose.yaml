@@ -8,6 +8,10 @@ services:
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
+    networks:
+      default:
+      termina:
+        aliases: [nakladnoy-web]  # termina-caddy shu nom bilan yetadi
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/')"]
       interval: 10s
@@ -62,26 +66,13 @@ services:
       retries: 10
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2-alpine
-    environment:
-      DOMAIN: ${DOMAIN:?.env faylida DOMAIN yo'q (masalan nakladnoy.example.uz)}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - static:/srv/static:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      web: {condition: service_healthy}
-    restart: unless-stopped
-
 volumes:
   db:
   redis:
   static:
   media:
-  caddy_data:
-  caddy_config:
+
+networks:
+  termina:
+    name: termina_default
+    external: true
